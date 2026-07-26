@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { castDraft, produce, type Draft } from 'immer';
 import type { ActId, DocumentId, PerformerId } from '../domain/ids';
 import { newDocumentId } from '../domain/ids';
-import type { BucketKey } from '../domain/model';
+import type { Arrangement, BucketKey } from '../domain/model';
 import { moveAct } from '../domain/arrangement';
 import { solve } from '../domain/solver';
 import type {
@@ -47,6 +47,7 @@ export const newDocument = (name: string, now: number = Date.now()): RunDocument
   arrangement: emptyArrangement(),
   mergeDecisions: [],
   meta: defaultShowMeta(),
+  showsLocked: false,
   roster: null,
   rosterActIds: [],
 });
@@ -119,6 +120,12 @@ export interface AppState {
 
   /** Move an act to a bucket position (drag-and-drop drop). One history entry. */
   moveActTo: (actId: ActId, bucket: BucketKey, index: number) => void;
+
+  /** Adopt a whole arrangement (a finished drag preview). One history entry. */
+  commitArrangement: (arrangement: Arrangement) => void;
+
+  /** Document-level "Lock shows": acts stay in their announced show. */
+  setShowsLocked: (locked: boolean) => void;
 
   /** Run the solver and adopt its arrangement (one history entry, spec §5). */
   shuffle: () => void;
@@ -414,6 +421,20 @@ export const useStore = create<AppState>()((set, get) => {
       });
     },
 
+    commitArrangement: (arrangement) => {
+      const { doc } = get();
+      if (!doc || JSON.stringify(doc.arrangement) === JSON.stringify(arrangement)) return;
+      get().applyEdit((draft) => {
+        draft.arrangement = castDraft(arrangement);
+      });
+    },
+
+    setShowsLocked: (locked) => {
+      get().applyEdit((draft) => {
+        draft.showsLocked = locked;
+      });
+    },
+
     shuffle: () => {
       const { doc, settings } = get();
       if (!doc) return;
@@ -424,7 +445,7 @@ export const useStore = create<AppState>()((set, get) => {
         Object.values(doc.acts),
         Object.values(doc.performers),
         settings,
-        { seed },
+        { seed, showsLocked: doc.showsLocked },
       );
       get().applyEdit((draft) => {
         draft.arrangement = castDraft(arrangement);

@@ -25,7 +25,12 @@ const importFixture = async (page: Page) => {
  *  iteration until it is comfortably on screen, then settle onto it. */
 const dragTo = async (page: Page, handleTestId: string, targetTestId: string) => {
   const handle = page.getByTestId(handleTestId);
-  await handle.scrollIntoViewIfNeeded();
+  // centre the handle so drag-start geometry is identical regardless of the
+  // scroll position a previous drag left behind
+  await handle.evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+  });
+  await page.waitForTimeout(80);
   const from = await handle.boundingBox();
   const viewport = page.viewportSize();
   if (!from || !viewport) throw new Error('missing handle box or viewport');

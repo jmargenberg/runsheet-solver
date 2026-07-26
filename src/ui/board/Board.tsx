@@ -1,11 +1,15 @@
+import { useState } from 'react';
 import {
   DndContext,
+  DragOverlay,
   KeyboardSensor,
   PointerSensor,
   closestCorners,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -14,21 +18,30 @@ import {
 } from '@dnd-kit/sortable';
 import { useDroppable } from '@dnd-kit/core';
 import { useStore } from '../../store/store';
+import type { ActId } from '../../domain/ids';
 import { asActId } from '../../domain/ids';
-import type { BucketKey, RunDocument, ShowKey } from '../../domain/model';
+import type { Arrangement, BucketKey, RunDocument, ShowKey } from '../../domain/model';
 import { BUCKET_KEYS, bucketKey } from '../../domain/model';
-import { positionOf } from '../../domain/arrangement';
+import { canPlaceInBucket, moveAct, positionOf } from '../../domain/arrangement';
 import { bucketSizes, bucketWarnings } from '../../domain/balance';
 import { MetaInput } from './MetaInput';
-import { ActCard } from './ActCard';
+import { ActCard, ActCardOverlay } from './ActCard';
 
 const isBucketKey = (s: string): s is BucketKey => (BUCKET_KEYS as string[]).includes(s);
 
 /** The running order board (design 3a): stacked EARLY/LATE shows, SET 1/SET 2
- *  inside each, drag-and-drop between all four buckets. */
+ *  inside each, drag-and-drop between all four buckets.
+ *
+ *  Dragging uses the dnd-kit multi-container pattern: a DragOverlay copy
+ *  follows the cursor for the whole drag, while a transient preview
+ *  arrangement moves the act between buckets live (cards part to make room).
+ *  The preview is committed as ONE history entry on drop. */
 export function Board() {
   const doc = useStore((s) => s.doc);
-  const moveActTo = useStore((s) => s.moveActTo);
+  const commitArrangement = useStore((s) => s.commitArrangement);
+
+  const [activeId, setActiveId] = useState<ActId | null>(null);
+  const [preview, setPreview] = useState<Arrangement | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -36,23 +49,76 @@ export function Board() {
   );
 
   if (!doc) return null;
+  const arrangement = preview ?? doc.arrangement;
 
-  const onDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const actId = asActId(String(active.id));
+  /** Where would this drag-over land the act? null = disallowed/no-op. */
+  const dropTarget = (
+    event: DragOverEvent | DragEndEvent,
+  ): { bucket: BucketKey; index: number } | null => {
+    const { over } = event;
+    if (!over) return null;
     const overId = String(over.id);
     if (isBucketKey(overId)) {
-      moveActTo(actId, overId, doc.arrangement.buckets[overId].length);
-      return;
+      return { bucket: overId, index: arrangement.buckets[overId].length };
     }
-    const overPos = positionOf(doc.arrangement, asActId(overId));
-    if (!overPos) return;
-    moveActTo(actId, overPos.bucket, overPos.index);
+    const overPos = positionOf(arrangement, asActId(overId));
+    return overPos ? { bucket: overPos.bucket, index: overPos.index } : null;
   };
 
+  const onDragStart = (event: DragStartEvent) => {
+    setActiveId(asActId(String(event.active.id)));
+    setPreview(doc.arrangement);
+  };
+
+  const onDragOver = (event: DragOverEvent) => {
+    const actId = asActId(String(event.active.id));
+    const target = dropTarget(event);
+    if (!target) return;
+    // "Lock shows": never preview (nor allow) a move out of the announced show
+    if (!canPlaceInBucket(doc.arrangement, actId, target.bucket, doc.showsLocked)) return;
+    setPreview((p) => moveAct(p ?? doc.arrangement, actId, target.bucket, target.index));
+  };
+
+  const onDragEnd = (event: DragEndEvent) => {
+    const actId = asActId(String(event.active.id));
+    const target = dropTarget(event);
+    setActiveId(null);
+    setPreview(null);
+    // A drop on a disallowed target (or on nothing) bounces back entirely —
+    // never commit the intermediate preview positions from the drag path.
+    if (!target || !canPlaceInBucket(doc.arrangement, actId, target.bucket, doc.showsLocked)) {
+      return;
+    }
+    const final = moveAct(preview ?? doc.arrangement, actId, target.bucket, target.index);
+    commitArrangement(final);
+  };
+
+  const onDragCancel = () => {
+    setActiveId(null);
+    setPreview(null);
+  };
+
+  const activeAct = activeId ? doc.acts[activeId] : undefined;
+  const activePos = activeId ? positionOf(arrangement, activeId) : null;
+  const activeNumber = activePos
+    ? (activePos.bucket.endsWith('set2')
+        ? arrangement.buckets[
+            bucketKey(activePos.bucket.startsWith('early') ? 'early' : 'late', 'set1')
+          ].length
+        : 0) +
+      activePos.index +
+      1
+    : 0;
+
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCorners}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDragEnd={onDragEnd}
+      onDragCancel={onDragCancel}
+    >
       <div
         style={{
           flex: 1,
@@ -64,7 +130,7 @@ export function Board() {
         }}
       >
         <MetaCard />
-        <ShowSection doc={doc} show="early" />
+        <ShowSection doc={doc} arrangement={arrangement} show="early" />
         <div
           style={{
             margin: '10px 0',
@@ -86,8 +152,11 @@ export function Board() {
           <MetaInput field="turnaroundMins" width={30} center />
           <span>MINUTE TURNAROUND BETWEEN SHOWS</span>
         </div>
-        <ShowSection doc={doc} show="late" />
+        <ShowSection doc={doc} arrangement={arrangement} show="late" />
       </div>
+      <DragOverlay>
+        {activeAct ? <ActCardOverlay act={activeAct} number={activeNumber} /> : null}
+      </DragOverlay>
     </DndContext>
   );
 }
@@ -148,10 +217,18 @@ function MetaCard() {
   );
 }
 
-function ShowSection({ doc, show }: { doc: RunDocument; show: ShowKey }) {
+function ShowSection({
+  doc,
+  arrangement,
+  show,
+}: {
+  doc: RunDocument;
+  arrangement: Arrangement;
+  show: ShowKey;
+}) {
   const set1 = bucketKey(show, 'set1');
   const set2 = bucketKey(show, 'set2');
-  const set1Count = doc.arrangement.buckets[set1].length;
+  const set1Count = arrangement.buckets[set1].length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -167,13 +244,37 @@ function ShowSection({ doc, show }: { doc: RunDocument; show: ShowKey }) {
         >
           {show === 'early' ? 'EARLY SHOW' : 'LATE SHOW'}
         </div>
+        {doc.showsLocked && (
+          <span
+            data-testid={`show-locked-${show}`}
+            title="Shows are locked — acts stay in their announced show"
+            style={{
+              fontSize: 10,
+              fontWeight: 800,
+              letterSpacing: 1.2,
+              color: 'var(--plum)',
+              background: 'var(--plum-a10)',
+              border: '1px solid var(--plum-a25)',
+              padding: '3px 10px',
+              borderRadius: 999,
+            }}
+          >
+            🔒 SHOW LOCKED
+          </span>
+        )}
         <span style={{ fontSize: 13, color: 'var(--plum-faint)', fontWeight: 600 }}>Doors</span>
         <MetaInput field={show === 'early' ? 'earlyDoors' : 'lateDoors'} width={70} />
         <span style={{ fontSize: 13, color: 'var(--plum-faint)', fontWeight: 600 }}>Show</span>
         <MetaInput field={show === 'early' ? 'earlyShow' : 'lateShow'} width={110} />
       </div>
 
-      <SetSection doc={doc} bucket={set1} label="Set 1" numberOffset={0} />
+      <SetSection
+        doc={doc}
+        arrangement={arrangement}
+        bucket={set1}
+        label="Set 1"
+        numberOffset={0}
+      />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '2px 0' }}>
         <div style={{ flex: 1, height: 1, background: 'var(--plum-a15)' }} />
@@ -195,7 +296,13 @@ function ShowSection({ doc, show }: { doc: RunDocument; show: ShowKey }) {
         <div style={{ flex: 1, height: 1, background: 'var(--plum-a15)' }} />
       </div>
 
-      <SetSection doc={doc} bucket={set2} label="Set 2" numberOffset={set1Count} />
+      <SetSection
+        doc={doc}
+        arrangement={arrangement}
+        bucket={set2}
+        label="Set 2"
+        numberOffset={set1Count}
+      />
 
       <div
         style={{
@@ -215,17 +322,19 @@ function ShowSection({ doc, show }: { doc: RunDocument; show: ShowKey }) {
 
 function SetSection({
   doc,
+  arrangement,
   bucket,
   label,
   numberOffset,
 }: {
   doc: RunDocument;
+  arrangement: Arrangement;
   bucket: BucketKey;
   label: string;
   numberOffset: number;
 }) {
-  const ids = doc.arrangement.buckets[bucket];
-  const warnings = bucketWarnings(bucketSizes(doc.arrangement));
+  const ids = arrangement.buckets[bucket];
+  const warnings = bucketWarnings(bucketSizes(arrangement));
   const warned = warnings[bucket];
   const { setNodeRef } = useDroppable({ id: bucket });
 
