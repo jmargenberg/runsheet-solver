@@ -6,14 +6,60 @@ import { useStore } from '../../store/store';
 import { useBoardData } from './BoardData';
 import { CastChip } from './CastChip';
 
+/** The sortable card used on the board. */
 export function ActCard({ act, number }: { act: Act; number: number }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: act.id,
   });
+  return (
+    <CardBody
+      act={act}
+      number={number}
+      innerRef={setNodeRef}
+      handleProps={{ ...attributes, ...listeners }}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        // the DragOverlay copy follows the cursor; ghost the in-list original
+        opacity: isDragging ? 0.35 : 1,
+        zIndex: isDragging ? 30 : undefined,
+      }}
+    />
+  );
+}
+
+/** Non-sortable copy rendered inside DragOverlay — follows the cursor. */
+export function ActCardOverlay({ act, number }: { act: Act; number: number }) {
+  return (
+    <CardBody
+      act={act}
+      number={number}
+      style={{ boxShadow: '0 12px 32px rgba(61,35,52,0.35)', cursor: 'grabbing' }}
+      overlay
+    />
+  );
+}
+
+function CardBody({
+  act,
+  number,
+  innerRef,
+  handleProps = {},
+  style = {},
+  overlay = false,
+}: {
+  act: Act;
+  number: number;
+  innerRef?: (node: HTMLElement | null) => void;
+  handleProps?: Record<string, unknown>;
+  style?: React.CSSProperties;
+  overlay?: boolean;
+}) {
   const { report, performers, rosterByAct } = useBoardData();
   const viewMode = useStore((s) => s.viewMode);
   const tracked = useStore((s) => s.trackedPerformerId);
   const selectAct = useStore((s) => s.selectAct);
+  const toggleActLock = useStore((s) => s.toggleActLock);
 
   const cast = rosterByAct.get(act.id) ?? [];
   const level = actHeatLevel(act.id, performers, report);
@@ -23,13 +69,10 @@ export function ActCard({ act, number }: { act: Act; number: number }) {
 
   return (
     <div
-      ref={setNodeRef}
-      data-testid={`act-card-${act.name}`}
+      ref={innerRef}
+      data-testid={overlay ? undefined : `act-card-${act.name}`}
       data-heat={viewMode === 'heat' ? level : undefined}
       style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.55 : 1,
         display: 'flex',
         gap: 14,
         background: 'var(--panel)',
@@ -39,26 +82,36 @@ export function ActCard({ act, number }: { act: Act; number: number }) {
           ? '0 0 0 2px var(--plum), var(--shadow-card)'
           : 'var(--shadow-card)',
         alignItems: 'flex-start',
-        zIndex: isDragging ? 30 : undefined,
         position: 'relative',
+        ...style,
       }}
     >
+      {/* Wide grab zone; the dotted strip stays its original 8px visual. */}
       <div
-        data-testid={`act-handle-${act.name}`}
-        {...attributes}
-        {...listeners}
+        data-testid={overlay ? undefined : `act-handle-${act.name}`}
+        {...handleProps}
+        title="Drag to move this act"
         style={{
-          width: 8,
           alignSelf: 'stretch',
-          minHeight: 34,
-          borderRadius: 4,
-          backgroundImage: 'radial-gradient(var(--plum-a30) 1.3px, transparent 1.4px)',
-          backgroundSize: '7px 7px',
-          backgroundPosition: 'center',
-          cursor: 'grab',
+          display: 'flex',
+          alignItems: 'stretch',
+          padding: '0 10px',
+          margin: '-8px -10px',
+          cursor: overlay ? 'grabbing' : 'grab',
           touchAction: 'none',
         }}
-      />
+      >
+        <div
+          style={{
+            width: 8,
+            minHeight: 34,
+            borderRadius: 4,
+            backgroundImage: 'radial-gradient(var(--plum-a30) 1.3px, transparent 1.4px)',
+            backgroundSize: '7px 7px',
+            backgroundPosition: 'center',
+          }}
+        />
+      </div>
       <div
         style={{
           fontFamily: 'var(--font-serif)',
@@ -73,9 +126,17 @@ export function ActCard({ act, number }: { act: Act; number: number }) {
         {number}
       </div>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: 10,
+            flexWrap: 'wrap',
+            paddingRight: 26,
+          }}
+        >
           <div
-            data-testid={`act-name-${act.name}`}
+            data-testid={overlay ? undefined : `act-name-${act.name}`}
             onClick={() => selectAct(act.id)}
             style={{
               fontFamily: 'var(--font-serif)',
@@ -108,7 +169,7 @@ export function ActCard({ act, number }: { act: Act; number: number }) {
           )}
           {isQuickChange && (
             <span
-              data-testid={`quick-change-${act.name}`}
+              data-testid={overlay ? undefined : `quick-change-${act.name}`}
               style={{
                 fontSize: 10.5,
                 fontWeight: 800,
@@ -129,6 +190,34 @@ export function ActCard({ act, number }: { act: Act; number: number }) {
           ))}
         </div>
       </div>
+      {/* Corner lock: pin/unpin this exact position. */}
+      {!overlay && (
+        <button
+          data-testid={`card-lock-${act.name}`}
+          title={
+            act.locked
+              ? 'Locked into this position — click to unlock'
+              : 'Lock into this position — Shuffle won’t move it'
+          }
+          onClick={() => toggleActLock(act.id)}
+          style={{
+            position: 'absolute',
+            top: 8,
+            right: 10,
+            border: 'none',
+            background: 'transparent',
+            cursor: 'pointer',
+            fontSize: 14,
+            lineHeight: 1,
+            padding: 4,
+            borderRadius: 8,
+            opacity: act.locked ? 1 : 0.35,
+            filter: act.locked ? 'none' : 'grayscale(1)',
+          }}
+        >
+          {act.locked ? '🔒' : '🔓'}
+        </button>
+      )}
     </div>
   );
 }
