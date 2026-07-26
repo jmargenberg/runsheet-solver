@@ -1,5 +1,7 @@
 # RunSheet Solver
 
+**Live app: <https://jmargenberg.github.io/runsheet-solver/>**
+
 A zero-backend single-page app that helps a showcase organiser order classes (acts)
 across two ticketed shows so that students performing in multiple classes have enough
 time between appearances to change costume. Built from `docs/run-sheet-spec.md` to the
@@ -30,9 +32,8 @@ fake names) and a short guided tour.
 | `npm run format` | Prettier                                                                   |
 
 CI (GitHub Actions) runs lint, format check, unit tests, build and the e2e suite on
-every push. Merges to `main` also deploy the built app to GitHub Pages
-(`.github/workflows/deploy.yml`). One-time repo setup: **Settings → Pages → Source:
-"GitHub Actions"** — the workflow token cannot enable Pages by itself.
+every push. Merges to `main` also deploy the built app to GitHub Pages at
+<https://jmargenberg.github.io/runsheet-solver/> (`.github/workflows/deploy.yml`).
 
 ## Architecture
 
