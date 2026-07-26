@@ -54,8 +54,9 @@ tries to reduce.
 
 `src/assets/real-example.enc.json` is the real (non-anonymised) August 2026 roster,
 AES-256-GCM encrypted — safe to commit; the plaintext CSV is gitignored. Load it from
-Import CSV → "Load real example…" with the password (held out-of-band, not in this
-repo). To re-encrypt with a new password:
+Import CSV → "Load real example…" with the password, which is **never committed**
+(see AGENTS.md): tests read it from the `REAL_EXAMPLE_PASSWORD` env var / CI secret
+and skip the decrypt test when unset. To re-encrypt with a new password:
 
 ```bash
 node scripts/encrypt-example.mjs '<new password>'

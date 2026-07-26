@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 
-const REAL_EXAMPLE_PASSWORD = 'REDACTED-ROTATED';
+// SECRET POLICY (see AGENTS.md): the unlock password must NEVER appear in the
+// repo. It comes from the environment — locally via REAL_EXAMPLE_PASSWORD=...,
+// in CI via the repository secret of the same name. Without it, the decrypt
+// test is skipped (the wrong-password path still runs).
+const REAL_EXAMPLE_PASSWORD = process.env.REAL_EXAMPLE_PASSWORD;
 
 test('a brand-new user is seeded with the anonymised example document', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('runsheet.tourDone', '1'));
@@ -26,19 +30,25 @@ test('the import dialog offers the example CSV as a download', async ({ page }) 
   expect(download.suggestedFilename()).toBe('example-runsheet.csv');
 });
 
-test('the encrypted real example loads with the right password only', async ({ page }) => {
+test('a wrong password fails cleanly and loads nothing', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('runsheet.seeded', '1'));
+  await page.goto('/');
+  await page.getByTestId('import-csv').click();
+  await page.getByTestId('load-real-example').click();
+  await page.getByTestId('example-password').fill('wrong-password');
+  await page.getByTestId('decrypt-confirm').click();
+  await expect(page.getByTestId('decrypt-error')).toBeVisible();
+});
+
+test('the encrypted real example loads with the right password', async ({ page }) => {
+  test.skip(!REAL_EXAMPLE_PASSWORD, 'REAL_EXAMPLE_PASSWORD env var not set');
   await page.addInitScript(() => localStorage.setItem('runsheet.seeded', '1'));
   await page.goto('/');
   await page.getByTestId('import-csv').click();
   await page.getByTestId('load-real-example').click();
 
-  // wrong password -> clean error, nothing loads
-  await page.getByTestId('example-password').fill('wrong-password');
-  await page.getByTestId('decrypt-confirm').click();
-  await expect(page.getByTestId('decrypt-error')).toBeVisible();
-
   // right password -> roster parses; the four REAL name-variant pairs surface
-  await page.getByTestId('example-password').fill(REAL_EXAMPLE_PASSWORD);
+  await page.getByTestId('example-password').fill(REAL_EXAMPLE_PASSWORD ?? '');
   await page.getByTestId('decrypt-confirm').click();
   await expect(page.getByTestId('import-summary')).toContainText('24 classes');
   const pairs = page.getByTestId('import-dialog').locator('[data-testid^="namepair-"]');

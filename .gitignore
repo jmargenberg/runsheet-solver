@@ -15,6 +15,11 @@ blob-report/
 *.local
 
 docs/reference/2026 AUGUST CHERRY POPPERS RUNNING ORDER.pdf
+# any loose extractions/exports in docs/reference may carry real names —
+# never track loose text or PDFs here (the tracked fixture is the .anon.csv)
+docs/reference/_*.txt
+docs/reference/*.txt
+docs/reference/*.pdf
 
 # Real (non-anonymised) performer data — contains real student names.
 # The anonymised .anon.csv is the tracked test fixture.

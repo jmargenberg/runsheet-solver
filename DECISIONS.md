@@ -97,8 +97,12 @@ gitignored. The import dialog has "Load real example…" which asks for the pass
 decrypts in-browser via WebCrypto, and feeds the roster through the normal import
 flow (including the genuine four-name merge review). Wrong password = clean error
 (GCM auth failure). Re-encrypt with a new password any time:
-`node scripts/encrypt-example.mjs '<password>'`. The password itself is **not** in
-the repo — it is handed over out-of-band.
+`node scripts/encrypt-example.mjs '<password>'`. The password itself is **never**
+committed — not even in tests: e2e reads `REAL_EXAMPLE_PASSWORD` from the
+environment (CI: repository secret) and skips the decrypt test when unset. See
+AGENTS.md → "Secrets & private data". (History note: an early version committed
+the password in an e2e spec; the repo history was rewritten in July 2026 to purge
+it and the matching ciphertext generations.)
 
 ## D-TOUR ✅ — Guided tour for new users
 

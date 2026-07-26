@@ -28,6 +28,8 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+        env:
+          REAL_EXAMPLE_PASSWORD: ${{ secrets.REAL_EXAMPLE_PASSWORD }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
