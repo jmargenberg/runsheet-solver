@@ -18,6 +18,7 @@ const mkDoc = (arrangement = result.arrangement): RunDocument => ({
   performers: result.performers,
   arrangement,
   mergeDecisions: [],
+  showsLocked: false,
   meta: {
     ...defaultShowMeta(),
     title: 'MAISON BURLESQUE CHERRY POPPERS SHOWCASE',

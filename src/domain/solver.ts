@@ -38,6 +38,9 @@ export interface SolveOptions {
   /** Stop early after this many iterations without improving the best score —
    *  keeps a synchronous Shuffle press snappy once converged. */
   readonly stallLimit?: number;
+  /** "Lock shows" (tickets already sold): every act stays in the show it is
+   *  currently in; only order and set placement within that show may change. */
+  readonly showsLocked?: boolean;
   readonly now?: () => number;
 }
 
@@ -52,8 +55,25 @@ interface Slot {
 }
 
 /** Bucket sizes the solver will build to: canonical Tier-1 sizes, unless a
- *  locked act sits beyond them — then the current sizes are kept as-is. */
-const targetSizes = (arrangement: Arrangement, acts: readonly Act[]): Record<BucketKey, number> => {
+ *  locked act sits beyond them — then the current sizes are kept as-is.
+ *  With shows locked, each show keeps its current act count and splits it
+ *  ceil/floor between its two sets. */
+const targetSizes = (
+  arrangement: Arrangement,
+  acts: readonly Act[],
+  showsLocked: boolean,
+): Record<BucketKey, number> => {
+  if (showsLocked) {
+    const early =
+      arrangement.buckets['early/set1'].length + arrangement.buckets['early/set2'].length;
+    const late = arrangement.buckets['late/set1'].length + arrangement.buckets['late/set2'].length;
+    return {
+      'early/set1': Math.ceil(early / 2),
+      'early/set2': early - Math.ceil(early / 2),
+      'late/set1': Math.ceil(late / 2),
+      'late/set2': late - Math.ceil(late / 2),
+    };
+  }
   const canonical = canonicalBucketSizes(acts.length);
   const lockedOk = acts.every((a) => {
     if (!a.locked) return true;
@@ -80,8 +100,22 @@ export const solve = (
   const deadline = now() + (options.timeBoxMs ?? settings.solverTimeBoxMs);
   const maxIterations = options.maxIterations ?? Number.POSITIVE_INFINITY;
 
-  const sizes = targetSizes(arrangement, acts);
+  const showsLocked = options.showsLocked ?? false;
+  const sizes = targetSizes(arrangement, acts, showsLocked);
   const actById = new Map(acts.map((a) => [a.id, a]));
+
+  // each act's announced show (its show in the input arrangement)
+  const homeShow = new Map<ActId, 'early' | 'late'>();
+  for (const b of BUCKET_KEYS) {
+    for (const actId of arrangement.buckets[b]) {
+      homeShow.set(actId, b.startsWith('early') ? 'early' : 'late');
+    }
+  }
+  const allowedIn = (actId: ActId, bucket: BucketKey): boolean => {
+    if (!showsLocked) return true;
+    const home = homeShow.get(actId);
+    return home === undefined || bucket.startsWith(home);
+  };
 
   // -- 1. fixed structure: locked acts pinned, everything else cleared --------
   const grid: Record<BucketKey, (ActId | null)[]> = {
@@ -143,7 +177,7 @@ export const solve = (
     scoreArrangement(toArrangement(), acts, performers, settings).total;
 
   for (const act of unplaced) {
-    const slots = freeSlots();
+    const slots = freeSlots().filter((s) => allowedIn(act.id, s.bucket));
     let best: Slot | null = null;
     let bestScore = Number.POSITIVE_INFINITY;
     for (const slot of slots) {
@@ -193,6 +227,9 @@ export const solve = (
     const a = row1[s1.index] ?? null;
     const b = row2[s2.index] ?? null;
     if (a === null && b === null) continue;
+    // shows locked: a swap may not move either occupant out of its home show
+    if (a !== null && !allowedIn(a, s2.bucket)) continue;
+    if (b !== null && !allowedIn(b, s1.bucket)) continue;
 
     // swap (covers cross-bucket swap and within-bucket reorder alike)
     row1[s1.index] = b;

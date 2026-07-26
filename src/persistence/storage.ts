@@ -57,7 +57,12 @@ export const storage = {
   loadDocIndex: (): DocIndexEntry[] => readJson<DocIndexEntry[]>(key.docIndex) ?? [],
   saveDocIndex: (index: readonly DocIndexEntry[]): SaveResult => writeJson(key.docIndex, index),
 
-  loadDocument: (id: DocumentId): RunDocument | null => readJson<RunDocument>(key.doc(id)),
+  loadDocument: (id: DocumentId): RunDocument | null => {
+    // stored documents may predate newer fields — type the raw read accordingly
+    const doc = readJson<Omit<RunDocument, 'showsLocked'> & { showsLocked?: boolean }>(key.doc(id));
+    if (!doc) return null;
+    return { ...doc, showsLocked: doc.showsLocked ?? false };
+  },
   saveDocument: (doc: RunDocument): SaveResult => writeJson(key.doc(doc.id), doc),
   deleteDocument: (id: DocumentId): void => {
     remove(key.doc(id));

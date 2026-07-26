@@ -9,6 +9,21 @@ export interface ActPosition {
   readonly index: number;
 }
 
+/** With "Lock shows" on, an act may only be placed in buckets of the show it is
+ *  currently in (its announced show). Used to hard-block cross-show drags. */
+export const canPlaceInBucket = (
+  a: Arrangement,
+  actId: ActId,
+  bucket: BucketKey,
+  showsLocked: boolean,
+): boolean => {
+  if (!showsLocked) return true;
+  const pos = positionOf(a, actId);
+  if (!pos) return true;
+  const show = pos.bucket.startsWith('early') ? 'early' : 'late';
+  return bucket.startsWith(show);
+};
+
 export const positionOf = (a: Arrangement, actId: ActId): ActPosition | null => {
   for (const bucket of BUCKET_KEYS) {
     const index = a.buckets[bucket].indexOf(actId);

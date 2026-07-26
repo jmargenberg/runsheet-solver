@@ -138,6 +138,10 @@ export interface RunDocument {
   readonly arrangement: Arrangement;
   readonly mergeDecisions: readonly MergeDecision[];
   readonly meta: ShowMeta;
+  /** Document-level "Lock shows": every act stays in its current show (tickets
+   *  already sold against the announced split); running order and set placement
+   *  within each show remain completely free. */
+  readonly showsLocked: boolean;
   /** The imported roster (class name -> raw student names), kept so the
    *  name-merge review can be revisited after import (spec §8). Class order
    *  matches `rosterActIds`, which pins each roster class to its stable act. */

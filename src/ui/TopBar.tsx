@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useStore } from '../store/store';
+import { useClickOutside } from './useClickOutside';
 import { canRedo, canUndo } from '../domain/history';
 import { DocMenu } from './DocMenu';
 import { ImportDialog, NamesReviewDialog } from './ImportDialog';
@@ -89,6 +90,7 @@ export function TopBar() {
         >
           ⚙
         </button>
+        {doc && Object.keys(doc.acts).length > 0 && <LockShowsButton />}
         {doc && Object.keys(doc.acts).length > 0 && <ShuffleButton />}
       </div>
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
@@ -98,12 +100,48 @@ export function TopBar() {
   );
 }
 
+/** Document-level "Lock shows": acts stay in their announced show — order and
+ *  sets within each show stay free. For when tickets are already on sale. */
+function LockShowsButton() {
+  const doc = useStore((s) => s.doc);
+  const setShowsLocked = useStore((s) => s.setShowsLocked);
+  if (!doc) return null;
+  const locked = doc.showsLocked;
+  return (
+    <button
+      data-testid="lock-shows"
+      title={
+        locked
+          ? 'Shows are locked: every act stays in its announced show. Order and sets within each show stay free. Click to unlock.'
+          : 'Lock each act into its current show (for when tickets are already on sale). Order and sets within each show stay free.'
+      }
+      onClick={() => setShowsLocked(!locked)}
+      style={{
+        cursor: 'pointer',
+        fontSize: 12.5,
+        fontWeight: 700,
+        padding: '8px 14px',
+        borderRadius: 999,
+        border: locked ? '1.5px solid var(--plum)' : '1.5px solid var(--plum-a25)',
+        background: locked ? 'var(--plum)' : 'transparent',
+        color: locked ? '#fbf2ea' : 'var(--plum)',
+      }}
+    >
+      {locked ? '🔒 Shows locked' : '🔓 Lock shows'}
+    </button>
+  );
+}
+
 function ExportMenu() {
   const doc = useStore((s) => s.doc);
   const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useClickOutside(ref, open, () => {
+    setOpen(false);
+  });
   if (!doc) return null;
   return (
-    <div style={{ position: 'relative' }}>
+    <div ref={ref} style={{ position: 'relative' }}>
       <OutlineButton testid="export-menu" label="Export ▾" onClick={() => setOpen((v) => !v)} />
       {open && (
         <div

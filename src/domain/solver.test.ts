@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { arrangementBalanced, mulberry32, solve } from './solver';
 import { scoreArrangement } from './score';
 import { computeAdjacency } from './adjacency';
-import { actsInOrder, positionOf } from './arrangement';
+import { actsInOrder, moveAct, positionOf } from './arrangement';
 import { defaultSettings } from './model';
 import type { Act, Arrangement, ClassConstraint, Performer } from './model';
 import { asActId, asPerformerId } from './ids';
@@ -89,6 +89,57 @@ describe('solve on the reference fixture', () => {
     const pos = positionOf(out.arrangement, target ?? asActId(''));
     expect(pos).not.toBeNull();
     expect(bucketShow(pos?.bucket ?? 'early/set1')).toBe('late');
+  });
+});
+
+describe('solve with shows locked (tickets already sold)', () => {
+  const showOf = (arrangement: Arrangement, actId: string): 'early' | 'late' | null => {
+    for (const b of ['early/set1', 'early/set2', 'late/set1', 'late/set2'] as const) {
+      if (arrangement.buckets[b].some((id) => id === actId)) {
+        return b.startsWith('early') ? 'early' : 'late';
+      }
+    }
+    return null;
+  };
+
+  const solved = solve(result.arrangement, refActs, refPerformers, settings, {
+    ...OPTS,
+    showsLocked: true,
+  });
+
+  it('keeps every act in its announced show', () => {
+    for (const act of refActs) {
+      expect(showOf(solved.arrangement, act.id)).toBe(showOf(result.arrangement, act.id));
+    }
+  });
+
+  it('still fixes all three hard conflicts (they are within-show fixable)', () => {
+    const report = computeAdjacency(solved.arrangement, refPerformers);
+    expect(report.conflicts).toHaveLength(0);
+  });
+
+  it('keeps every act placed exactly once and per-show sets balanced', () => {
+    const ids = actsInOrder(solved.arrangement);
+    expect(ids).toHaveLength(refActs.length);
+    expect(new Set(ids).size).toBe(refActs.length);
+    expect(arrangementBalanced(solved.arrangement)).toBe(true);
+  });
+
+  it('holds even when the shows are deliberately uneven (13/11)', () => {
+    // move one late act into the early show, then lock shows: 13/11 must persist
+    const lateActId = result.arrangement.buckets['late/set1'][5];
+    const uneven = moveAct(result.arrangement, lateActId ?? asActId(''), 'early/set2', 0);
+    const out = solve(uneven, refActs, refPerformers, settings, {
+      ...OPTS,
+      showsLocked: true,
+    });
+    const earlyCount =
+      out.arrangement.buckets['early/set1'].length + out.arrangement.buckets['early/set2'].length;
+    expect(earlyCount).toBe(13);
+    for (const act of refActs) {
+      expect(showOf(out.arrangement, act.id)).toBe(showOf(uneven, act.id));
+    }
+    expect(actsInOrder(out.arrangement)).toHaveLength(refActs.length);
   });
 });
 
