@@ -3,7 +3,6 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
   closestCorners,
   useSensor,
   useSensors,
@@ -11,6 +10,7 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
+import { SmartPointerSensor } from './smartSensors';
 import {
   SortableContext,
   sortableKeyboardCoordinates,
@@ -44,7 +44,9 @@ export function Board() {
   const [preview, setPreview] = useState<Arrangement | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    // whole-card dragging: a click only becomes a drag after 6px of movement,
+    // and never from a button/input (see SmartPointerSensor)
+    useSensor(SmartPointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 

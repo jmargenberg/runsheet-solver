@@ -110,6 +110,39 @@ test('dragging an act to another set moves it and flags the balance break', asyn
   ).toBeVisible();
 });
 
+test('dragging by the card BODY (not the handle) moves the act', async ({ page }) => {
+  // grab an empty spot on the card body: below the gold number, left of the
+  // cast chips — no button lives there
+  const card = page.getByTestId('act-card-Burlesque Boas');
+  await card.evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+  });
+  await page.waitForTimeout(80);
+  const from = await card.boundingBox();
+  if (!from) throw new Error('missing card box');
+  await page.mouse.move(from.x + 44, from.y + from.height - 16);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 44, from.y + from.height + 40, { steps: 8 });
+  const target = await page.getByTestId('act-card-Le Jazz Hot').boundingBox();
+  if (!target) throw new Error('missing target box');
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 10 });
+  await page.waitForTimeout(120);
+  await page.mouse.up();
+
+  const cards = page.getByTestId('bucket-early/set1').locator('[data-testid^="act-card-"]');
+  await expect(cards.nth(0)).not.toHaveAttribute('data-testid', 'act-card-Burlesque Boas');
+
+  // a plain CLICK on the card body must NOT move anything or select the act
+  const order = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
+  const box2 = await page.getByTestId('act-card-Burlesque Boas').boundingBox();
+  if (!box2) throw new Error('missing card box 2');
+  await page.mouse.click(box2.x + 44, box2.y + box2.height - 16);
+  const orderAfter = await cards.evaluateAll((els) =>
+    els.map((el) => el.getAttribute('data-testid')),
+  );
+  expect(orderAfter).toEqual(order);
+});
+
 test('reordering within a set persists across reload', async ({ page }) => {
   // move Burlesque Boas (pos 1) down onto Le Jazz Hot (pos 3) within early/set1.
   // The exact landing index can vary by a slot under CI load — what matters is

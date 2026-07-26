@@ -72,6 +72,8 @@ function CardBody({
       ref={innerRef}
       data-testid={overlay ? undefined : `act-card-${act.name}`}
       data-heat={viewMode === 'heat' ? level : undefined}
+      {...handleProps}
+      title={overlay ? undefined : 'Drag anywhere on the card to move this act'}
       style={{
         display: 'flex',
         gap: 14,
@@ -83,22 +85,20 @@ function CardBody({
           : 'var(--shadow-card)',
         alignItems: 'flex-start',
         position: 'relative',
+        cursor: overlay ? 'grabbing' : 'grab',
+        touchAction: 'none',
         ...style,
       }}
     >
-      {/* Wide grab zone; the dotted strip stays its original 8px visual. */}
+      {/* Decorative drag affordance — the whole card is the grab surface now. */}
       <div
         data-testid={overlay ? undefined : `act-handle-${act.name}`}
-        {...handleProps}
-        title="Drag to move this act"
         style={{
           alignSelf: 'stretch',
           display: 'flex',
           alignItems: 'stretch',
           padding: '0 10px',
           margin: '-8px -10px',
-          cursor: overlay ? 'grabbing' : 'grab',
-          touchAction: 'none',
         }}
       >
         <div
