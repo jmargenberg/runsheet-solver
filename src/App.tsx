@@ -7,6 +7,7 @@ import { BoardDataProvider } from './ui/board/BoardData';
 import { Rail } from './ui/rail/Rail';
 import { HeatKey } from './ui/HeatKey';
 import { Tour } from './ui/Tour';
+import { TrackingBanner } from './ui/TrackingBanner';
 
 export function App() {
   const init = useStore((s) => s.init);
@@ -63,6 +64,7 @@ export function App() {
                 <Rail />
               </div>
               <HeatKey />
+              <TrackingBanner />
               <Tour />
             </BoardDataProvider>
           ) : (

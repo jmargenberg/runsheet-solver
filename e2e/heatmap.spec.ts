@@ -53,7 +53,21 @@ test('clicking a name tracks the performer across the board', async ({ page }) =
   await expect(
     page.getByTestId('act-card-Fan Dance Open').getByTestId('chip-Gallant Narwhal'),
   ).toHaveAttribute('data-tracked', 'true');
-  // click again releases
+
+  // the banner makes the tracked state obvious and releasable
+  await expect(page.getByTestId('tracking-banner')).toContainText('Tracking Gallant Narwhal');
+  await page.getByTestId('tracking-release').click();
+  await expect(page.getByTestId('tracking-banner')).not.toBeVisible();
+  await expect(first).not.toHaveAttribute('data-tracked');
+
+  // Escape also releases
+  await first.click();
+  await expect(page.getByTestId('tracking-banner')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('tracking-banner')).not.toBeVisible();
+
+  // clicking the chip again still toggles
+  await first.click();
   await first.click();
   await expect(first).not.toHaveAttribute('data-tracked');
 });
