@@ -38,9 +38,9 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    # One-time repo setup: Settings → Pages → Source: "GitHub Actions".
+    # The default workflow token cannot enable Pages by itself.
     steps:
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - id: deployment
         uses: actions/deploy-pages@v4

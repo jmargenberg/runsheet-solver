@@ -30,7 +30,9 @@ fake names) and a short guided tour.
 | `npm run format` | Prettier                                                                   |
 
 CI (GitHub Actions) runs lint, format check, unit tests, build and the e2e suite on
-every push.
+every push. Merges to `main` also deploy the built app to GitHub Pages
+(`.github/workflows/deploy.yml`). One-time repo setup: **Settings → Pages → Source:
+"GitHub Actions"** — the workflow token cannot enable Pages by itself.
 
 ## Architecture
 
