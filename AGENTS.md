@@ -36,7 +36,7 @@ committed passwords. Do not make that necessary again.
   "Lock shows" switch), even when low-level machinery could be reused. Don't leak
   implementation primitives into the UI.
 - Every change lands with tests: `npm run lint && npm run typecheck && npm test &&
-  npm run e2e` must be green before pushing. CI enforces the same; merges to
+npm run e2e` must be green before pushing. CI enforces the same; merges to
   `main` auto-deploy to GitHub Pages.
 - `qa/` is an untracked adversarial-QA workspace (`qa/findings.md` holds open
   findings with runnable probes). Lift its probes into real tests when fixing a

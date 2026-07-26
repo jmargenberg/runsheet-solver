@@ -192,6 +192,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const [dragOver, setDragOver] = useState(false);
   const [askPassword, setAskPassword] = useState(false);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [decryptError, setDecryptError] = useState(false);
   const [decrypting, setDecrypting] = useState(false);
 
@@ -340,28 +341,51 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             </button>
             {askPassword && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
-                <input
-                  data-testid="example-password"
-                  type="password"
-                  placeholder="Password"
-                  value={password}
-                  autoFocus
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    setDecryptError(false);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') loadRealExample();
-                  }}
-                  style={{
-                    flex: 1,
-                    fontSize: 12.5,
-                    padding: '7px 10px',
-                    borderRadius: 8,
-                    border: `1px solid ${decryptError ? 'var(--heat-0)' : 'var(--plum-a25)'}`,
-                    outline: 'none',
-                  }}
-                />
+                <div style={{ flex: 1, position: 'relative', display: 'flex' }}>
+                  <input
+                    data-testid="example-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Password"
+                    value={password}
+                    autoFocus
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setDecryptError(false);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') loadRealExample();
+                    }}
+                    style={{
+                      flex: 1,
+                      fontSize: 12.5,
+                      padding: '7px 34px 7px 10px',
+                      borderRadius: 8,
+                      border: `1px solid ${decryptError ? 'var(--heat-0)' : 'var(--plum-a25)'}`,
+                      outline: 'none',
+                    }}
+                  />
+                  <button
+                    data-testid="toggle-password-visibility"
+                    type="button"
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword((v) => !v)}
+                    style={{
+                      position: 'absolute',
+                      right: 4,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      border: 'none',
+                      background: 'transparent',
+                      cursor: 'pointer',
+                      fontSize: 13,
+                      padding: '2px 6px',
+                      color: 'var(--plum-muted)',
+                      opacity: showPassword ? 1 : 0.6,
+                    }}
+                  >
+                    👁
+                  </button>
+                </div>
                 <PillButton
                   testid="decrypt-confirm"
                   label={decrypting ? 'Unlocking…' : 'Unlock'}

@@ -40,6 +40,21 @@ test('a wrong password fails cleanly and loads nothing', async ({ page }) => {
   await expect(page.getByTestId('decrypt-error')).toBeVisible();
 });
 
+test('the eye button reveals and re-hides the typed password', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('runsheet.seeded', '1'));
+  await page.goto('/');
+  await page.getByTestId('import-csv').click();
+  await page.getByTestId('load-real-example').click();
+  const input = page.getByTestId('example-password');
+  await input.fill('peek-a-boo');
+  await expect(input).toHaveAttribute('type', 'password');
+  await page.getByTestId('toggle-password-visibility').click();
+  await expect(input).toHaveAttribute('type', 'text');
+  await expect(input).toHaveValue('peek-a-boo');
+  await page.getByTestId('toggle-password-visibility').click();
+  await expect(input).toHaveAttribute('type', 'password');
+});
+
 test('the encrypted real example loads with the right password', async ({ page }) => {
   test.skip(!REAL_EXAMPLE_PASSWORD, 'REAL_EXAMPLE_PASSWORD env var not set');
   await page.addInitScript(() => localStorage.setItem('runsheet.seeded', '1'));
