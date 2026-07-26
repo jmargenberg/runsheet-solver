@@ -12,7 +12,7 @@ const STEPS: Step[] = [
   {
     target: null,
     title: 'Welcome to RunSheet Solver',
-    body: 'This example showcase is loaded with real (anonymised) class lists so you can explore. Your job: order the acts so every performer has time to change costume.',
+    body: 'This example showcase is loaded with real (anonymised) class lists so you can explore. RunSheet Solver helps you find a running order that gives every performer time to change costume — it spots the tight changeovers for you and can rearrange the acts itself.',
   },
   {
     target: 'act-card-Burlesque Boas',
