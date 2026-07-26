@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useStore } from '../store/store';
+import { useClickOutside } from './useClickOutside';
 
 /** Star button + popover: star the current state with an optional label, and
  *  restore/delete starred snapshots (spec §7.4 — only stars survive sessions). */
@@ -10,6 +11,10 @@ export function HistoryMenu() {
   const removeStar = useStore((s) => s.removeStar);
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+  useClickOutside(rootRef, open, () => {
+    setOpen(false);
+  });
 
   const submit = () => {
     starCurrent(label.trim() || new Date().toLocaleString());
@@ -17,7 +22,7 @@ export function HistoryMenu() {
   };
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div ref={rootRef} style={{ position: 'relative' }}>
       <button
         data-testid="star"
         title="Star this state"

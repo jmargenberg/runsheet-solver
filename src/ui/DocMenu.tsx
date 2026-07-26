@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../store/store';
+import { useClickOutside } from './useClickOutside';
 
 /** Document switcher dropdown in the top bar: open, create, rename, duplicate, delete. */
 export function DocMenu() {
@@ -23,6 +24,8 @@ export function DocMenu() {
     setRenaming(false);
     setConfirmingDelete(false);
   };
+
+  useClickOutside(rootRef, open, close);
 
   const submitCreate = () => {
     const name = newName.trim();

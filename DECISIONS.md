@@ -130,6 +130,26 @@ Exported CSVs mark each class's bucket in its header — "Burlesque Boas
 The parser strips the tag from the class name; untagged CSVs fall back to the
 default balanced distribution. Human-readable and Excel-safe.
 
+## D-SHOWLOCK ✅ — "Lock shows" is a first-class document switch
+
+Maison sells tickets against the announced act→show split before the running order is
+final. "Lock shows" is one document-level switch (`RunDocument.showsLocked`): every
+act stays in the show it is currently in; running order and set placement within each
+show stay completely free. Deliberately NOT surfaced as per-act rules (James's
+direction: high-level organiser concepts in the UI, even when machinery could be
+reused). The solver restricts an act's candidate slots and swaps to its home show;
+cross-show drags are **hard-blocked** (bounce back — unlike balance breaking, which
+warns but allows; James chose blocking here).
+
+## D-DRAGPREVIEW 🤖 — DragOverlay + transient preview arrangement
+
+Dragging uses the dnd-kit multi-container pattern: a DragOverlay copy follows the
+cursor for the whole drag, while a transient preview arrangement (pure `moveAct` on
+`onDragOver`) lets cards part to make room in the target set live. The preview
+commits as ONE history entry on drop; a drop on nothing or on a blocked target
+discards the preview entirely (true bounce-back — never commit the drag path's
+intermediate positions).
+
 ## D-NODE20 🤖 — Node 20 toolchain
 
 Local Node is v20.19; CI pins Node 20. Vite 6 / Vitest 3 / ESLint 9 flat config /
