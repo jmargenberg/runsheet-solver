@@ -1,0 +1,93 @@
+/* Design tokens — taken from design exploration 3a ("Boudoir").
+   Plum + dusty gold on blush paper; Cormorant Garamond display serif + Mulish sans.
+   Red and its neighbours are RESERVED for the heatmap (spec §11). */
+:root {
+  /* Paper / surfaces */
+  --paper: #efe9e0; /* page ground */
+  --paper-warm: #faf4ef; /* board ground */
+  --panel: #fffdfb; /* cards, bars */
+  --rail: #f4e9e1; /* right rail */
+
+  /* Ink / plum */
+  --plum: #5c2e4f; /* headings, primary ink */
+  --plum-deep: #3d2334; /* act names, strong text */
+  --plum-mid: #4a2c40; /* doc name */
+  --plum-soft: #7a5e70; /* secondary text */
+  --plum-muted: #8a6f80; /* tertiary text, icons */
+  --plum-faint: #9a7f90; /* meta text */
+  --plum-ghost: #a890a0; /* hints */
+  --plum-disabled: #d3c3cc;
+  --mode-idle: #6f5265; /* inactive mode pill text */
+
+  /* Gold */
+  --gold: #c4943a; /* accents, act numbers, set labels */
+  --gold-underline: rgba(196, 148, 58, 0.8);
+  --gold-rule: rgba(196, 148, 58, 0.35);
+  --gold-dash: rgba(196, 148, 58, 0.7);
+
+  /* Sage (balance-ok) */
+  --sage: #7a9471;
+  --sage-bg: rgba(122, 148, 113, 0.12);
+
+  /* Plum alphas */
+  --plum-a04: rgba(92, 46, 79, 0.04);
+  --plum-a05: rgba(92, 46, 79, 0.05);
+  --plum-a06: rgba(92, 46, 79, 0.06);
+  --plum-a07: rgba(92, 46, 79, 0.07);
+  --plum-a08: rgba(92, 46, 79, 0.08);
+  --plum-a10: rgba(92, 46, 79, 0.1);
+  --plum-a12: rgba(92, 46, 79, 0.12);
+  --plum-a15: rgba(92, 46, 79, 0.15);
+  --plum-a25: rgba(92, 46, 79, 0.25);
+  --plum-a30: rgba(92, 46, 79, 0.3);
+  --plum-a35: rgba(92, 46, 79, 0.35);
+
+  /* HEATMAP — reserved alarm ramp (never used for chrome) */
+  --heat-0: #b3223a; /* back-to-back / quick change */
+  --heat-0-bg: rgba(179, 34, 58, 0.1);
+  --heat-1: #d95b25; /* gap 1 */
+  --heat-1-bg: rgba(217, 91, 37, 0.12);
+  --heat-1-ink: #a8440f;
+  --heat-2: #e08a2e; /* gap 2 */
+  --heat-2-a: rgba(224, 138, 46, 0.55);
+  --heat-3: #c9a145; /* gap 3 */
+  --heat-3-a: rgba(201, 161, 69, 0.4);
+  --heat-ok: var(--sage); /* gap 3+ in histogram */
+
+  /* Type */
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Mulish', system-ui, sans-serif;
+
+  /* Shadows */
+  --shadow-card: 0 1px 5px rgba(92, 46, 79, 0.09);
+  --shadow-chip: 0 1px 3px rgba(92, 46, 79, 0.08);
+  --shadow-gold: 0 2px 6px rgba(196, 148, 58, 0.4);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  font-family: var(--font-sans);
+  color: var(--plum-deep);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+button {
+  font-family: var(--font-sans);
+}
+
+input,
+select,
+textarea {
+  font-family: var(--font-sans);
+}

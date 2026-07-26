@@ -1,0 +1,313 @@
+import { useState } from 'react';
+import { useStore } from '../store/store';
+import { canRedo, canUndo } from '../domain/history';
+import { DocMenu } from './DocMenu';
+import { ImportDialog, NamesReviewDialog } from './ImportDialog';
+import { SettingsDialog } from './SettingsDialog';
+import { HistoryMenu } from './HistoryMenu';
+import { TourRestartButton } from './Tour';
+import { exportCsvRows } from '../domain/export';
+import { toCsvText } from '../io/csvText';
+
+/** Top bar per design 3a: brand · doc switcher · undo/redo/star · import.
+ *  Mode pills, export and Shuffle join in later chunks as they gain function. */
+export function TopBar() {
+  const doc = useStore((s) => s.doc);
+  const timeline = useStore((s) => s.timeline);
+  const undoAction = useStore((s) => s.undo);
+  const redoAction = useStore((s) => s.redo);
+  const [importOpen, setImportOpen] = useState(false);
+  const [namesOpen, setNamesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const undoable = timeline ? canUndo(timeline) : false;
+  const redoable = timeline ? canRedo(timeline) : false;
+
+  return (
+    <header
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 16,
+        padding: '14px 32px',
+        background: 'var(--panel)',
+        borderBottom: '1px solid var(--plum-a12)',
+      }}
+    >
+      <div
+        style={{
+          fontFamily: 'var(--font-serif)',
+          fontStyle: 'italic',
+          fontWeight: 600,
+          fontSize: 26,
+          color: 'var(--plum)',
+        }}
+      >
+        RunSheet Solver
+      </div>
+      <div style={{ width: 1, height: 24, background: 'var(--plum-a15)' }} />
+      <DocMenu />
+      {doc && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginLeft: 6 }}>
+          <IconButton
+            testid="undo"
+            title="Undo"
+            onClick={undoAction}
+            disabled={!undoable}
+            glyph="↺"
+          />
+          <IconButton
+            testid="redo"
+            title="Redo"
+            onClick={redoAction}
+            disabled={!redoable}
+            glyph="↻"
+          />
+          <HistoryMenu />
+        </div>
+      )}
+      <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+        {doc && Object.keys(doc.acts).length > 0 && <ModePills />}
+        {doc?.roster && (
+          <OutlineButton testid="names-review" label="Names" onClick={() => setNamesOpen(true)} />
+        )}
+        <OutlineButton testid="import-csv" label="Import CSV" onClick={() => setImportOpen(true)} />
+        {doc && Object.keys(doc.acts).length > 0 && <ExportMenu />}
+        <TourRestartButton />
+        <button
+          data-testid="open-settings"
+          title="Settings"
+          onClick={() => setSettingsOpen(true)}
+          style={{
+            cursor: 'pointer',
+            border: 'none',
+            background: 'transparent',
+            fontSize: 17,
+            color: 'var(--plum-muted)',
+            padding: '4px 6px',
+          }}
+        >
+          ⚙
+        </button>
+        {doc && Object.keys(doc.acts).length > 0 && <ShuffleButton />}
+      </div>
+      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
+      {namesOpen && <NamesReviewDialog onClose={() => setNamesOpen(false)} />}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+    </header>
+  );
+}
+
+function ExportMenu() {
+  const doc = useStore((s) => s.doc);
+  const [open, setOpen] = useState(false);
+  if (!doc) return null;
+  return (
+    <div style={{ position: 'relative' }}>
+      <OutlineButton testid="export-menu" label="Export ▾" onClick={() => setOpen((v) => !v)} />
+      {open && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '100%',
+            right: 0,
+            zIndex: 40,
+            marginTop: 6,
+            minWidth: 190,
+            background: 'var(--panel)',
+            borderRadius: 12,
+            boxShadow: '0 4px 18px rgba(92,46,79,0.18)',
+            border: '1px solid var(--plum-a12)',
+            padding: 6,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+          }}
+        >
+          <button
+            data-testid="export-pdf"
+            onClick={() => {
+              void import('../io/pdf').then((m) => {
+                m.downloadRunSheetPdf(doc);
+              });
+              setOpen(false);
+            }}
+            style={menuItemStyle}
+          >
+            PDF run sheet
+          </button>
+          <button
+            data-testid="export-csv"
+            onClick={() => {
+              const rows = exportCsvRows(doc);
+              const blob = new Blob([toCsvText(rows)], { type: 'text/csv' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `${doc.name.replace(/[^\w-]+/g, '-').toLowerCase()}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+              setOpen(false);
+            }}
+            style={menuItemStyle}
+          >
+            CSV (re-importable)
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const menuItemStyle: React.CSSProperties = {
+  textAlign: 'left',
+  padding: '8px 12px',
+  borderRadius: 8,
+  border: 'none',
+  cursor: 'pointer',
+  fontSize: 12.5,
+  fontWeight: 600,
+  color: 'var(--plum-deep)',
+  background: 'transparent',
+  fontFamily: 'var(--font-sans)',
+};
+
+function ShuffleButton() {
+  const shuffle = useStore((s) => s.shuffle);
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      data-testid="shuffle"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        // paint the busy state before the synchronous solve blocks the thread
+        setTimeout(() => {
+          shuffle();
+          setBusy(false);
+        }, 30);
+      }}
+      style={{
+        border: 'none',
+        cursor: busy ? 'wait' : 'pointer',
+        background: busy ? 'var(--plum-disabled)' : 'var(--gold)',
+        color: '#fff',
+        fontFamily: 'var(--font-sans)',
+        fontSize: 14,
+        fontWeight: 700,
+        padding: '10px 24px',
+        borderRadius: 999,
+        boxShadow: busy ? 'none' : 'var(--shadow-gold)',
+      }}
+    >
+      {busy ? 'Shuffling…' : 'Shuffle'}
+    </button>
+  );
+}
+
+function ModePills() {
+  const viewMode = useStore((s) => s.viewMode);
+  const setViewMode = useStore((s) => s.setViewMode);
+  const modes = [
+    { key: 'heat', label: 'Heatmap' },
+    { key: 'multi', label: 'Multi-show' },
+    { key: 'plain', label: 'Plain' },
+  ] as const;
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 4,
+        background: 'var(--plum-a06)',
+        borderRadius: 999,
+        padding: 3,
+      }}
+    >
+      {modes.map((m) => (
+        <button
+          key={m.key}
+          data-testid={`mode-${m.key}`}
+          onClick={() => setViewMode(m.key)}
+          style={{
+            padding: '6px 16px',
+            borderRadius: 999,
+            border: 'none',
+            cursor: 'pointer',
+            background: viewMode === m.key ? 'var(--plum)' : 'transparent',
+            color: viewMode === m.key ? '#fbf2ea' : 'var(--mode-idle)',
+            fontSize: 12.5,
+            fontWeight: viewMode === m.key ? 700 : 600,
+          }}
+        >
+          {m.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function OutlineButton({
+  testid,
+  label,
+  onClick,
+}: {
+  testid: string;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      data-testid={testid}
+      onClick={onClick}
+      style={{
+        cursor: 'pointer',
+        fontSize: 12.5,
+        fontWeight: 700,
+        color: 'var(--plum)',
+        padding: '8px 14px',
+        borderRadius: 999,
+        border: '1.5px solid var(--plum-a25)',
+        background: 'transparent',
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+function IconButton({
+  testid,
+  title,
+  onClick,
+  disabled,
+  glyph,
+  gold = false,
+}: {
+  testid: string;
+  title: string;
+  onClick: () => void;
+  disabled: boolean;
+  glyph: string;
+  gold?: boolean;
+}) {
+  return (
+    <button
+      data-testid={testid}
+      title={title}
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        cursor: disabled ? 'default' : 'pointer',
+        padding: '5px 10px',
+        borderRadius: 8,
+        border: 'none',
+        background: 'transparent',
+        fontSize: 15,
+        color: disabled ? 'var(--plum-disabled)' : gold ? 'var(--gold)' : 'var(--plum-muted)',
+      }}
+    >
+      {glyph}
+    </button>
+  );
+}
