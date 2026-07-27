@@ -3,7 +3,7 @@
  *  surfaced as a result value, never thrown at callers. */
 
 import type { DocumentId } from '../domain/ids';
-import type { RunDocument, Settings, StarredSnapshot } from '../domain/model';
+import type { DocShowMode, RunDocument, Settings, StarredSnapshot } from '../domain/model';
 
 const PREFIX = 'runsheet';
 const key = {
@@ -45,6 +45,20 @@ const writeJson = (k: string, value: unknown): SaveResult => {
   }
 };
 
+/** Stored documents may predate newer fields — type the raw read accordingly.
+ *  Applied to every document read (top-level docs AND starred snapshots). */
+type StoredDocument = Omit<RunDocument, 'showsLocked' | 'showMode'> & {
+  showsLocked?: boolean;
+  showMode?: DocShowMode;
+};
+type StoredStar = Omit<StarredSnapshot, 'document'> & { document: StoredDocument };
+
+const migrateDocument = (doc: StoredDocument): RunDocument => ({
+  ...doc,
+  showsLocked: doc.showsLocked ?? false,
+  showMode: doc.showMode ?? 'both',
+});
+
 const remove = (k: string): void => {
   try {
     localStorage.removeItem(k);
@@ -58,10 +72,9 @@ export const storage = {
   saveDocIndex: (index: readonly DocIndexEntry[]): SaveResult => writeJson(key.docIndex, index),
 
   loadDocument: (id: DocumentId): RunDocument | null => {
-    // stored documents may predate newer fields — type the raw read accordingly
-    const doc = readJson<Omit<RunDocument, 'showsLocked'> & { showsLocked?: boolean }>(key.doc(id));
+    const doc = readJson<StoredDocument>(key.doc(id));
     if (!doc) return null;
-    return { ...doc, showsLocked: doc.showsLocked ?? false };
+    return migrateDocument(doc);
   },
   saveDocument: (doc: RunDocument): SaveResult => writeJson(key.doc(doc.id), doc),
   deleteDocument: (id: DocumentId): void => {
@@ -70,7 +83,10 @@ export const storage = {
   },
 
   loadStars: (id: DocumentId): StarredSnapshot[] =>
-    readJson<StarredSnapshot[]>(key.stars(id)) ?? [],
+    (readJson<StoredStar[]>(key.stars(id)) ?? []).map((star) => ({
+      ...star,
+      document: migrateDocument(star.document),
+    })),
   saveStars: (id: DocumentId, stars: readonly StarredSnapshot[]): SaveResult =>
     writeJson(key.stars(id), stars),
 

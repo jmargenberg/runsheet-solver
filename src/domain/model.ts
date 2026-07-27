@@ -7,6 +7,10 @@ import type { ActId, DocumentId, PerformerId } from './ids';
 export type ShowKey = 'early' | 'late';
 export type SetKey = 'set1' | 'set2';
 
+/** Whether a document runs the full two-show night or a single show. In single
+ *  mode only the early buckets are used; the late buckets stay empty. */
+export type DocShowMode = 'both' | 'single';
+
 /** One of the four SHOW/SET slots an act can live in (spec §2). */
 export type BucketKey = 'early/set1' | 'early/set2' | 'late/set1' | 'late/set2';
 
@@ -142,6 +146,9 @@ export interface RunDocument {
    *  already sold against the announced split); running order and set placement
    *  within each show remain completely free. */
   readonly showsLocked: boolean;
+  /** Single show vs the classic early+late double. Stored per document so an
+   *  in-progress two-show runsheet is never affected by the switch elsewhere. */
+  readonly showMode: DocShowMode;
   /** The imported roster (class name -> raw student names), kept so the
    *  name-merge review can be revisited after import (spec §8). Class order
    *  matches `rosterActIds`, which pins each roster class to its stable act. */

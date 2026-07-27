@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { arrangementBalanced, mulberry32, solve } from './solver';
 import { scoreArrangement } from './score';
 import { computeAdjacency } from './adjacency';
-import { actsInOrder, moveAct, positionOf } from './arrangement';
+import { actsInOrder, mergeShowsIntoOne, moveAct, positionOf } from './arrangement';
 import { defaultSettings } from './model';
 import type { Act, Arrangement, ClassConstraint, Performer } from './model';
 import { asActId, asPerformerId } from './ids';
@@ -140,6 +140,47 @@ describe('solve with shows locked (tickets already sold)', () => {
       expect(showOf(out.arrangement, act.id)).toBe(showOf(uneven, act.id));
     }
     expect(actsInOrder(out.arrangement)).toHaveLength(refActs.length);
+  });
+});
+
+describe('solve in single-show mode', () => {
+  const merged = mergeShowsIntoOne(result.arrangement);
+  const solved = solve(merged, refActs, refPerformers, settings, {
+    ...OPTS,
+    showMode: 'single',
+  });
+
+  it('keeps the late buckets empty', () => {
+    expect(solved.arrangement.buckets['late/set1']).toEqual([]);
+    expect(solved.arrangement.buckets['late/set2']).toEqual([]);
+  });
+
+  it('places every act exactly once, split ceil/floor across the two sets', () => {
+    const ids = actsInOrder(solved.arrangement);
+    expect(ids).toHaveLength(refActs.length);
+    expect(new Set(ids).size).toBe(refActs.length);
+    const s1 = solved.arrangement.buckets['early/set1'].length;
+    const s2 = solved.arrangement.buckets['early/set2'].length;
+    expect(s1).toBe(Math.ceil(refActs.length / 2));
+    expect(s2).toBe(refActs.length - s1);
+  });
+
+  it('never worsens the score', () => {
+    const before = scoreArrangement(merged, refActs, refPerformers, settings).total;
+    const after = scoreArrangement(solved.arrangement, refActs, refPerformers, settings).total;
+    expect(after).toBeLessThanOrEqual(before);
+  });
+
+  it('respects a position-locked act and still leaves the late buckets empty', () => {
+    const lockedId = merged.buckets['early/set1'][0];
+    const locked = refActs.map((a) => (a.id === lockedId ? { ...a, locked: true } : a));
+    const out = solve(merged, locked, refPerformers, settings, { ...OPTS, showMode: 'single' });
+    expect(positionOf(out.arrangement, lockedId ?? asActId(''))).toEqual({
+      bucket: 'early/set1',
+      index: 0,
+    });
+    expect(out.arrangement.buckets['late/set1']).toEqual([]);
+    expect(out.arrangement.buckets['late/set2']).toEqual([]);
   });
 });
 

@@ -45,23 +45,30 @@ export function RuleEditor({ actId }: { actId: ActId }) {
   if (!doc) return null;
   const otherActs = Object.values(doc.acts).filter((a) => a.id !== actId);
 
+  // show-assignment rules make no sense with a single show
+  const single = doc.showMode === 'single';
+  const ruleTypes = (Object.keys(RULE_LABELS) as RuleType[]).filter(
+    (t) => !single || (t !== 'mustBeInShow' && t !== 'sameShowAs'),
+  );
+  const effectiveType = ruleTypes.includes(type) ? type : (ruleTypes[0] ?? type);
+
   const submit = () => {
     let constraint: ClassConstraint;
-    switch (type) {
+    switch (effectiveType) {
       case 'mustBeInShow':
-        constraint = { type, show: showParam, priority };
+        constraint = { type: effectiveType, show: showParam, priority };
         break;
       case 'mustBeInSet':
-        constraint = { type, set: setParam, priority };
+        constraint = { type: effectiveType, set: setParam, priority };
         break;
       case 'preferOpening':
       case 'preferClosing':
-        constraint = { type, priority };
+        constraint = { type: effectiveType, priority };
         break;
       default: {
         const other = otherParam === '' ? otherActs[0]?.id : asActId(otherParam);
         if (!other) return;
-        constraint = { type, other, priority };
+        constraint = { type: effectiveType, other, priority };
       }
     }
     addConstraint(actId, constraint);
@@ -108,18 +115,18 @@ export function RuleEditor({ actId }: { actId: ActId }) {
     >
       <select
         data-testid="rule-type"
-        value={type}
+        value={effectiveType}
         onChange={(e) => setType(e.target.value as RuleType)}
         style={selectStyle}
       >
-        {(Object.keys(RULE_LABELS) as RuleType[]).map((t) => (
+        {ruleTypes.map((t) => (
           <option key={t} value={t}>
             {RULE_LABELS[t]}
           </option>
         ))}
       </select>
 
-      {type === 'mustBeInShow' && (
+      {effectiveType === 'mustBeInShow' && (
         <select
           data-testid="rule-show"
           value={showParam}
@@ -130,7 +137,7 @@ export function RuleEditor({ actId }: { actId: ActId }) {
           <option value="late">Late show</option>
         </select>
       )}
-      {type === 'mustBeInSet' && (
+      {effectiveType === 'mustBeInSet' && (
         <select
           data-testid="rule-set"
           value={setParam}
@@ -141,7 +148,7 @@ export function RuleEditor({ actId }: { actId: ActId }) {
           <option value="set2">Set 2</option>
         </select>
       )}
-      {needsOther(type) && (
+      {needsOther(effectiveType) && (
         <select
           data-testid="rule-other"
           value={otherParam === '' ? (otherActs[0]?.id ?? '') : otherParam}

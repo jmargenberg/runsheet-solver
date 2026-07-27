@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { actsInOrder, moveAct, positionOf } from './arrangement';
+import { actsInOrder, mergeShowsIntoOne, moveAct, positionOf } from './arrangement';
 import { asActId } from './ids';
 import type { Arrangement } from './model';
 
@@ -30,6 +30,33 @@ describe('positionOf / actsInOrder', () => {
   it('actsInOrder walks buckets in show order', () => {
     const a = arr(['a'], ['b'], ['c'], ['d']);
     expect(actsInOrder(a)).toEqual(['a', 'b', 'c', 'd'].map(id));
+  });
+});
+
+describe('mergeShowsIntoOne', () => {
+  it('appends each late set after the matching early set, order preserved', () => {
+    const a = arr(['a', 'b'], ['c'], ['d', 'e'], ['f']);
+    const merged = mergeShowsIntoOne(a);
+    expect(merged.buckets['early/set1']).toEqual(['a', 'b', 'd', 'e'].map(id));
+    expect(merged.buckets['early/set2']).toEqual(['c', 'f'].map(id));
+    expect(merged.buckets['late/set1']).toEqual([]);
+    expect(merged.buckets['late/set2']).toEqual([]);
+  });
+
+  it('is idempotent and handles empty arrangements', () => {
+    const a = arr(['a'], [], ['b'], []);
+    const once = mergeShowsIntoOne(a);
+    expect(mergeShowsIntoOne(once)).toEqual(once);
+    const empty = arr([]);
+    expect(mergeShowsIntoOne(empty)).toEqual(empty);
+  });
+
+  it('preserves the multiset of acts and does not mutate the input', () => {
+    const a = arr(['a', 'b'], ['c'], ['d'], ['e', 'f']);
+    const before = JSON.parse(JSON.stringify(a)) as Arrangement;
+    const merged = mergeShowsIntoOne(a);
+    expect(actsInOrder(merged).slice().sort()).toEqual(actsInOrder(a).slice().sort());
+    expect(a).toEqual(before);
   });
 });
 

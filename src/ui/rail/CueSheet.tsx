@@ -10,8 +10,10 @@ import type { BucketKey, Priority } from '../../domain/model';
 import { bucketSet, bucketShow } from '../../domain/model';
 import { Histogram } from './Histogram';
 
-const bucketLabel = (b: BucketKey): string =>
-  `${bucketShow(b) === 'early' ? 'Early' : 'Late'} show · ${bucketSet(b) === 'set1' ? 'Set 1' : 'Set 2'}`;
+const bucketLabel = (b: BucketKey, single: boolean): string => {
+  const set = bucketSet(b) === 'set1' ? 'Set 1' : 'Set 2';
+  return single ? set : `${bucketShow(b) === 'early' ? 'Early' : 'Late'} show · ${set}`;
+};
 
 interface CueEntry {
   readonly key: string;
@@ -72,9 +74,11 @@ function ScoreSummary() {
         <strong style={{ color: rules > 0 ? 'var(--heat-1-ink)' : 'var(--sage)' }}>{rules}</strong>{' '}
         rules broken
       </span>
-      <span>
-        <strong style={{ color: 'var(--plum)' }}>{split}</strong> split across shows
-      </span>
+      {doc?.showMode === 'both' && (
+        <span>
+          <strong style={{ color: 'var(--plum)' }}>{split}</strong> split across shows
+        </span>
+      )}
     </div>
   );
 }
@@ -94,6 +98,7 @@ export function CueSheet() {
 
   const entries = useMemo<CueEntry[]>(() => {
     if (!doc) return [];
+    const single = doc.showMode === 'single';
     const actName = (id: ActId) => doc.acts[id]?.name ?? '?';
     const out: CueEntry[] = [];
 
@@ -108,7 +113,7 @@ export function CueSheet() {
         labelColor: '#fff',
         edge: 'var(--heat-0)',
         route: `${actName(c.a)} → ${actName(c.b)}`,
-        where: bucketLabel(c.bucket),
+        where: bucketLabel(c.bucket, single),
         performerId: c.performerId,
         actId: c.a,
       });
@@ -131,7 +136,7 @@ export function CueSheet() {
           labelColor: '#fff',
           edge: 'var(--heat-1)',
           route: `${actName(e.actId)} — gap ${gap}`,
-          where: pos ? bucketLabel(pos.bucket) : '',
+          where: pos ? bucketLabel(pos.bucket, single) : '',
           performerId: p.id,
           actId: e.actId,
         });
@@ -171,7 +176,7 @@ export function CueSheet() {
           labelColor: priority === 'critical' ? '#fff' : '#8a5a12',
           edge: priority === 'critical' ? 'var(--heat-0)' : 'var(--gold)',
           route: describe(),
-          where: pos ? bucketLabel(pos.bucket) : '',
+          where: pos ? bucketLabel(pos.bucket, single) : '',
           actId: v.actId,
         });
       }
@@ -193,7 +198,7 @@ export function CueSheet() {
         labelColor: 'var(--heat-1-ink)',
         edge: 'var(--heat-1)',
         route: tightActs.map(([a]) => actName(a)).join(' · '),
-        where: pos ? bucketLabel(pos.bucket) : '',
+        where: pos ? bucketLabel(pos.bucket, single) : '',
         performerId: p.id,
         actId: first[0],
       });

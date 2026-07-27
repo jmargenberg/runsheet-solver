@@ -132,29 +132,35 @@ export function Board() {
         }}
       >
         <MetaCard />
-        <ShowSection doc={doc} arrangement={arrangement} show="early" />
-        <div
-          style={{
-            margin: '10px 0',
-            background: 'var(--plum-a05)',
-            border: '1px dashed var(--plum-a25)',
-            borderRadius: 12,
-            textAlign: 'center',
-            padding: 12,
-            fontSize: 12.5,
-            fontWeight: 700,
-            color: 'var(--plum-soft)',
-            letterSpacing: 1,
-            display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'center',
-            gap: 6,
-          }}
-        >
-          <MetaInput field="turnaroundMins" width={30} center />
-          <span>MINUTE TURNAROUND BETWEEN SHOWS</span>
-        </div>
-        <ShowSection doc={doc} arrangement={arrangement} show="late" />
+        {doc.showMode === 'single' ? (
+          <ShowSection doc={doc} arrangement={arrangement} show="early" single />
+        ) : (
+          <>
+            <ShowSection doc={doc} arrangement={arrangement} show="early" />
+            <div
+              style={{
+                margin: '10px 0',
+                background: 'var(--plum-a05)',
+                border: '1px dashed var(--plum-a25)',
+                borderRadius: 12,
+                textAlign: 'center',
+                padding: 12,
+                fontSize: 12.5,
+                fontWeight: 700,
+                color: 'var(--plum-soft)',
+                letterSpacing: 1,
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              <MetaInput field="turnaroundMins" width={30} center />
+              <span>MINUTE TURNAROUND BETWEEN SHOWS</span>
+            </div>
+            <ShowSection doc={doc} arrangement={arrangement} show="late" />
+          </>
+        )}
       </div>
       <DragOverlay>
         {activeAct ? <ActCardOverlay act={activeAct} number={activeNumber} /> : null}
@@ -166,6 +172,7 @@ export function Board() {
 /** Editable show-day print metadata (design 2a; spec §2/§9.1 — display only,
  *  never affects scheduling). */
 function MetaCard() {
+  const single = useStore((s) => s.doc?.showMode === 'single');
   const fields: {
     label: string;
     field: Parameters<typeof MetaInput>[0]['field'];
@@ -175,7 +182,7 @@ function MetaCard() {
     { label: 'DATE', field: 'date', width: 170 },
     { label: 'VENUE', field: 'venue', width: 150 },
     { label: 'CALL TIME · ALL STUDENTS', field: 'callTime', width: 90 },
-    { label: 'TECH RUN · BOTH SHOWS', field: 'techRun', width: 120 },
+    { label: single ? 'TECH RUN' : 'TECH RUN · BOTH SHOWS', field: 'techRun', width: 120 },
   ];
   return (
     <div
@@ -223,10 +230,14 @@ function ShowSection({
   doc,
   arrangement,
   show,
+  single = false,
 }: {
   doc: RunDocument;
   arrangement: Arrangement;
   show: ShowKey;
+  /** Single-show mode: no show heading or lock chip — just plain Doors/Show
+   *  times above the sets. Only ever rendered with show="early". */
+  single?: boolean;
 }) {
   const set1 = bucketKey(show, 'set1');
   const set2 = bucketKey(show, 'set2');
@@ -235,18 +246,20 @@ function ShowSection({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, marginTop: 2 }}>
-        <div
-          style={{
-            fontFamily: 'var(--font-serif)',
-            fontWeight: 700,
-            fontSize: 34,
-            color: 'var(--plum)',
-            letterSpacing: 0.5,
-          }}
-        >
-          {show === 'early' ? 'EARLY SHOW' : 'LATE SHOW'}
-        </div>
-        {doc.showsLocked && (
+        {!single && (
+          <div
+            style={{
+              fontFamily: 'var(--font-serif)',
+              fontWeight: 700,
+              fontSize: 34,
+              color: 'var(--plum)',
+              letterSpacing: 0.5,
+            }}
+          >
+            {show === 'early' ? 'EARLY SHOW' : 'LATE SHOW'}
+          </div>
+        )}
+        {!single && doc.showsLocked && (
           <span
             data-testid={`show-locked-${show}`}
             title="Shows are locked — acts stay in their announced show"
@@ -336,7 +349,7 @@ function SetSection({
   numberOffset: number;
 }) {
   const ids = arrangement.buckets[bucket];
-  const warnings = bucketWarnings(bucketSizes(arrangement));
+  const warnings = bucketWarnings(bucketSizes(arrangement), doc.showMode);
   const warned = warnings[bucket];
   const { setNodeRef } = useDroppable({ id: bucket });
 

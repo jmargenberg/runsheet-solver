@@ -43,12 +43,8 @@ interface PdfText {
 }
 type PdfContent = PdfText | { readonly table: unknown; readonly layout: string };
 
-const showPage = (doc: RunDocument, show: ShowKey, first: boolean): PdfContent[] => {
-  const m = doc.meta;
-  const title = show === 'early' ? 'EARLY SHOW' : 'LATE SHOW';
-  const doors = show === 'early' ? m.earlyDoors : m.lateDoors;
-  const times = show === 'early' ? m.earlyShow : m.lateShow;
-
+/** SET 1 / INTERVAL / SET 2 table rows for one show's buckets. */
+const setRows = (doc: RunDocument, show: ShowKey): unknown[] => {
   const rows: unknown[] = [];
   for (const set of ['set1', 'set2'] as const) {
     const bucket = bucketKey(show, set);
@@ -65,11 +61,24 @@ const showPage = (doc: RunDocument, show: ShowKey, first: boolean): PdfContent[]
     if (set === 'set1') {
       rows.push([
         '',
-        { text: `INTERVAL (approx. ${m.intervalMins} min)`, style: 'interval', colSpan: 2 },
+        {
+          text: `INTERVAL (approx. ${doc.meta.intervalMins} min)`,
+          style: 'interval',
+          colSpan: 2,
+        },
         '',
       ]);
     }
   }
+  return rows;
+};
+
+const showPage = (doc: RunDocument, show: ShowKey, first: boolean): PdfContent[] => {
+  const m = doc.meta;
+  const title = show === 'early' ? 'EARLY SHOW' : 'LATE SHOW';
+  const doors = show === 'early' ? m.earlyDoors : m.lateDoors;
+  const times = show === 'early' ? m.earlyShow : m.lateShow;
+  const rows = setRows(doc, show);
 
   const content: PdfContent[] = [
     {
@@ -101,11 +110,37 @@ const showPage = (doc: RunDocument, show: ShowKey, first: boolean): PdfContent[]
   return content;
 };
 
+/** Single-show mode: one page, no show names anywhere — the acts all live in
+ *  the early buckets but print as plain SET 1 / SET 2 with plain door times. */
+const singleShowPage = (doc: RunDocument): PdfContent[] => {
+  const m = doc.meta;
+  return [
+    { text: m.title, style: 'showTitle', margin: [0, 0, 0, 8] },
+    { text: `Date: ${m.date}   Venue: ${m.venue}`, style: 'meta', margin: [0, 0, 0, 8] },
+    { text: m.standingNote, style: 'meta' },
+    { text: `CALL TIME FOR ALL STUDENTS: ${m.callTime}`, style: 'meta' },
+    { text: `TECH RUN: ${m.techRun}`, style: 'meta' },
+    { text: `Doors ${m.earlyDoors}. Show ${m.earlyShow}`, style: 'meta', margin: [0, 0, 0, 10] },
+    {
+      table: { widths: [40, 130, '*'], body: setRows(doc, 'early') },
+      layout: 'lightHorizontalLines',
+    },
+    {
+      text: 'CURTAIN CALL — EVERYONE ON STAGE',
+      style: 'curtain',
+      margin: [0, 10, 0, 0],
+    },
+  ];
+};
+
 export const buildRunSheetDocDefinition = (doc: RunDocument): Record<string, unknown> => ({
   pageSize: 'A4',
   pageOrientation: 'landscape',
   pageMargins: [36, 32, 36, 32],
-  content: [...showPage(doc, 'early', true), ...showPage(doc, 'late', false)],
+  content:
+    doc.showMode === 'single'
+      ? singleShowPage(doc)
+      : [...showPage(doc, 'early', true), ...showPage(doc, 'late', false)],
   styles: {
     docTitle: { fontSize: 10, bold: true, characterSpacing: 1 },
     showTitle: { fontSize: 26, bold: true },

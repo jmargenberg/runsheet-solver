@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import { castDraft, produce, type Draft } from 'immer';
 import type { ActId, DocumentId, PerformerId } from '../domain/ids';
 import { newDocumentId } from '../domain/ids';
-import type { Arrangement, BucketKey } from '../domain/model';
-import { moveAct } from '../domain/arrangement';
+import type { Arrangement, BucketKey, DocShowMode } from '../domain/model';
+import { mergeShowsIntoOne, moveAct } from '../domain/arrangement';
 import { solve } from '../domain/solver';
 import type {
   ClassConstraint,
@@ -48,6 +48,7 @@ export const newDocument = (name: string, now: number = Date.now()): RunDocument
   mergeDecisions: [],
   meta: defaultShowMeta(),
   showsLocked: false,
+  showMode: 'both',
   roster: null,
   rosterActIds: [],
 });
@@ -126,6 +127,12 @@ export interface AppState {
 
   /** Document-level "Lock shows": acts stay in their announced show. */
   setShowsLocked: (locked: boolean) => void;
+
+  /** Switch between the two-show night and a single show. Going to 'single'
+   *  merges the late show into the early one (per set, late appended after
+   *  early, order kept) and clears show locks — one undoable history entry.
+   *  Confirmation is the caller's job; this applies unconditionally. */
+  setShowMode: (mode: DocShowMode) => void;
 
   /** Run the solver and adopt its arrangement (one history entry, spec §5). */
   shuffle: () => void;
@@ -388,10 +395,14 @@ export const useStore = create<AppState>()((set, get) => {
         Object.values(existing.performers),
         result.performers,
       );
+      // single-show docs never hold acts in the late buckets — normalise the
+      // import's canonical 4-way split (and any [Late Set N] tags) up front
+      const arrangement =
+        existing.showMode === 'single' ? mergeShowsIntoOne(result.arrangement) : result.arrangement;
       get().applyEdit((draft) => {
         draft.acts = castDraft(result.acts);
         draft.performers = castDraft(performers);
-        draft.arrangement = castDraft(result.arrangement);
+        draft.arrangement = castDraft(arrangement);
         draft.mergeDecisions = castDraft(decisions);
         draft.roster = castDraft({ classes: roster.classes });
         draft.rosterActIds = castDraft(result.actIdsInOrder);
@@ -435,6 +446,21 @@ export const useStore = create<AppState>()((set, get) => {
       });
     },
 
+    setShowMode: (mode) => {
+      const { doc } = get();
+      if (!doc || doc.showMode === mode) return;
+      get().applyEdit((draft) => {
+        draft.showMode = mode;
+        if (mode !== 'single') return; // back to 'both': late buckets are already empty
+        draft.arrangement = castDraft(mergeShowsIntoOne(doc.arrangement));
+        // show locks pin acts to a show — meaningless with only one show
+        draft.showsLocked = false;
+        for (const act of Object.values(draft.acts)) {
+          act.constraints = castDraft(act.constraints.filter((c) => c.type !== 'mustBeInShow'));
+        }
+      });
+    },
+
     shuffle: () => {
       const { doc, settings } = get();
       if (!doc) return;
@@ -445,7 +471,7 @@ export const useStore = create<AppState>()((set, get) => {
         Object.values(doc.acts),
         Object.values(doc.performers),
         settings,
-        { seed, showsLocked: doc.showsLocked },
+        { seed, showsLocked: doc.showsLocked, showMode: doc.showMode },
       );
       get().applyEdit((draft) => {
         draft.arrangement = castDraft(arrangement);

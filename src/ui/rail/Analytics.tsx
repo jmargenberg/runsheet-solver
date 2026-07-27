@@ -74,7 +74,9 @@ export function Analytics() {
 
   if (!doc || !analytics) return null;
 
-  const maxLoad = Math.max(1, ...BUCKET_KEYS.map((b) => analytics.load[b].performers));
+  const single = doc.showMode === 'single';
+  const loadBuckets = single ? BUCKET_KEYS.filter((b) => bucketShow(b) === 'early') : BUCKET_KEYS;
+  const maxLoad = Math.max(1, ...loadBuckets.map((b) => analytics.load[b].performers));
   const priorities: Priority[] = ['critical', 'medium', 'low'];
   const anyRules = priorities.some((p) => analytics.rules[p].met + analytics.rules[p].violated > 0);
 
@@ -96,32 +98,41 @@ export function Analytics() {
 
       <Histogram />
 
-      <SectionTitle>SINGLE-SHOW ADHERENCE</SectionTitle>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <RatioBar
-          label="High pref"
-          kept={analytics.adherence.high.kept}
-          total={analytics.adherence.high.total}
-          testid="adherence-high"
-        />
-        <RatioBar
-          label="Medium"
-          kept={analytics.adherence.medium.kept}
-          total={analytics.adherence.medium.total}
-          testid="adherence-medium"
-        />
-      </div>
-      <div style={{ fontSize: 10, color: 'var(--plum-ghost)', marginTop: 6, lineHeight: 1.5 }}>
-        Of multi-class performers who prefer one show: how many actually sit in one.
-      </div>
+      {!single && (
+        <>
+          <SectionTitle>SINGLE-SHOW ADHERENCE</SectionTitle>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <RatioBar
+              label="High pref"
+              kept={analytics.adherence.high.kept}
+              total={analytics.adherence.high.total}
+              testid="adherence-high"
+            />
+            <RatioBar
+              label="Medium"
+              kept={analytics.adherence.medium.kept}
+              total={analytics.adherence.medium.total}
+              testid="adherence-medium"
+            />
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--plum-ghost)', marginTop: 6, lineHeight: 1.5 }}>
+            Of multi-class performers who prefer one show: how many actually sit in one.
+          </div>
+        </>
+      )}
 
-      <SectionTitle>SHOW / SET LOAD</SectionTitle>
+      <SectionTitle>{single ? 'SET LOAD' : 'SHOW / SET LOAD'}</SectionTitle>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11 }}>
-        {BUCKET_KEYS.map((b) => (
+        {loadBuckets.map((b) => (
           <div key={b} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ width: 78, color: 'var(--plum-soft)' }}>
-              {bucketShow(b) === 'early' ? 'Early' : 'Late'} ·{' '}
-              {bucketSet(b) === 'set1' ? 'Set 1' : 'Set 2'}
+              {single
+                ? bucketSet(b) === 'set1'
+                  ? 'Set 1'
+                  : 'Set 2'
+                : `${bucketShow(b) === 'early' ? 'Early' : 'Late'} · ${
+                    bucketSet(b) === 'set1' ? 'Set 1' : 'Set 2'
+                  }`}
             </span>
             <div
               style={{

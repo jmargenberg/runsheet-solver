@@ -158,3 +158,19 @@ intermediate positions).
 
 Local Node is v20.19; CI pins Node 20. Vite 6 / Vitest 3 / ESLint 9 flat config /
 typescript-eslint 8.
+
+## D-SHOWMODE ✅ — Per-document single-show / two-show mode
+
+Maison's feedback: some events run one show, not the early+late double. The mode is
+stored per document (`RunDocument.showMode: 'both' | 'single'`, default `'both'`,
+defaulted on load like `showsLocked` — and in `loadStars`, which raw snapshots
+previously bypassed) so an in-progress two-show runsheet is never affected. Switching
+to single warns, then merges the late show into the early one — per set, late acts
+appended after early acts, order kept — clears `showsLocked` and strips per-act
+`mustBeInShow` rules (meaningless with one show; `sameShowAs` stays, trivially
+satisfied), all as ONE undoable history entry. Switching back needs no confirmation:
+the late sections just reappear empty. Single mode drops every show label in the UI
+and PDF (plain "Set 1"/"Set 2", plain door times — never "early"/"late"); the solver
+sizes the late buckets to 0. CSV export keeps `[Early Set N]` tags (the machine
+round-trip format); import into a single-mode doc re-merges any late-tagged classes.
+Restoring a starred snapshot restores its mode too — mode travels with the snapshot.

@@ -1,9 +1,11 @@
-import type { Arrangement, BucketKey } from './model';
+import type { Arrangement, BucketKey, DocShowMode } from './model';
 import { BUCKET_KEYS } from './model';
 
 /** Tier 1 balance (spec §3): shows split ceil/floor of N; each show's sets split
  *  ceil/floor of that show's count. Either side may take the larger half, so the
- *  invariant is simply "difference of at most one" at each level. */
+ *  invariant is simply "difference of at most one" at each level.
+ *  In single-show mode the show-vs-show and late-set levels are vacuous (late
+ *  buckets are empty by invariant), so only the early sets are compared. */
 
 export interface BucketSizes {
   readonly 'early/set1': number;
@@ -28,12 +30,14 @@ export interface BalanceReport {
   readonly lateTotal: number;
 }
 
-export const balanceReport = (sizes: BucketSizes): BalanceReport => {
+export const balanceReport = (sizes: BucketSizes, mode: DocShowMode = 'both'): BalanceReport => {
   const earlyTotal = sizes['early/set1'] + sizes['early/set2'];
   const lateTotal = sizes['late/set1'] + sizes['late/set2'];
-  const showsBalanced = Math.abs(earlyTotal - lateTotal) <= 1;
+  const single = mode === 'single';
+  // single mode: cross-show and late-set comparisons are vacuously satisfied
+  const showsBalanced = single || Math.abs(earlyTotal - lateTotal) <= 1;
   const earlySetsBalanced = Math.abs(sizes['early/set1'] - sizes['early/set2']) <= 1;
-  const lateSetsBalanced = Math.abs(sizes['late/set1'] - sizes['late/set2']) <= 1;
+  const lateSetsBalanced = single || Math.abs(sizes['late/set1'] - sizes['late/set2']) <= 1;
   return {
     showsBalanced,
     earlySetsBalanced,
@@ -47,8 +51,11 @@ export const balanceReport = (sizes: BucketSizes): BalanceReport => {
 export const isBalanced = (a: Arrangement): boolean => balanceReport(bucketSizes(a)).balanced;
 
 /** Whether a specific bucket participates in a balance violation, for warning UI. */
-export const bucketWarnings = (sizes: BucketSizes): Readonly<Record<BucketKey, boolean>> => {
-  const r = balanceReport(sizes);
+export const bucketWarnings = (
+  sizes: BucketSizes,
+  mode: DocShowMode = 'both',
+): Readonly<Record<BucketKey, boolean>> => {
+  const r = balanceReport(sizes, mode);
   return {
     'early/set1': !r.showsBalanced || !r.earlySetsBalanced,
     'early/set2': !r.showsBalanced || !r.earlySetsBalanced,
@@ -60,8 +67,8 @@ export const bucketWarnings = (sizes: BucketSizes): Readonly<Record<BucketKey, b
 /** Canonical legal bucket sizes for N acts: shows split ceil/floor, the larger show's
  *  sets split ceil/floor of it, etc. One valid choice among the symmetric options —
  *  used by the solver as its structural invariant and by import for the default layout. */
-export const canonicalBucketSizes = (n: number): BucketSizes => {
-  const early = Math.ceil(n / 2);
+export const canonicalBucketSizes = (n: number, mode: DocShowMode = 'both'): BucketSizes => {
+  const early = mode === 'single' ? n : Math.ceil(n / 2);
   const late = n - early;
   return {
     'early/set1': Math.ceil(early / 2),

@@ -13,7 +13,7 @@
  */
 
 import type { ActId } from './ids';
-import type { Act, Arrangement, BucketKey, Performer, Settings } from './model';
+import type { Act, Arrangement, BucketKey, DocShowMode, Performer, Settings } from './model';
 import { BUCKET_KEYS } from './model';
 import { canonicalBucketSizes, bucketSizes, balanceReport } from './balance';
 import { scoreArrangement } from './score';
@@ -41,6 +41,9 @@ export interface SolveOptions {
   /** "Lock shows" (tickets already sold): every act stays in the show it is
    *  currently in; only order and set placement within that show may change. */
   readonly showsLocked?: boolean;
+  /** Single-show documents: all acts go in the early buckets; the late buckets
+   *  are sized 0 so nothing can ever be placed there. Defaults to 'both'. */
+  readonly showMode?: DocShowMode;
   readonly now?: () => number;
 }
 
@@ -62,6 +65,7 @@ const targetSizes = (
   arrangement: Arrangement,
   acts: readonly Act[],
   showsLocked: boolean,
+  showMode: DocShowMode,
 ): Record<BucketKey, number> => {
   if (showsLocked) {
     const early =
@@ -74,7 +78,7 @@ const targetSizes = (
       'late/set2': late - Math.ceil(late / 2),
     };
   }
-  const canonical = canonicalBucketSizes(acts.length);
+  const canonical = canonicalBucketSizes(acts.length, showMode);
   const lockedOk = acts.every((a) => {
     if (!a.locked) return true;
     for (const b of BUCKET_KEYS) {
@@ -101,7 +105,7 @@ export const solve = (
   const maxIterations = options.maxIterations ?? Number.POSITIVE_INFINITY;
 
   const showsLocked = options.showsLocked ?? false;
-  const sizes = targetSizes(arrangement, acts, showsLocked);
+  const sizes = targetSizes(arrangement, acts, showsLocked, options.showMode ?? 'both');
   const actById = new Map(acts.map((a) => [a.id, a]));
 
   // each act's announced show (its show in the input arrangement)

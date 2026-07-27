@@ -71,6 +71,30 @@ describe('balanceReport', () => {
   });
 });
 
+describe('single-show mode', () => {
+  it('canonicalBucketSizes puts everything in the early sets', () => {
+    expect(canonicalBucketSizes(25, 'single')).toEqual(sizes(13, 12, 0, 0));
+    expect(canonicalBucketSizes(0, 'single')).toEqual(sizes(0, 0, 0, 0));
+  });
+
+  it('balanceReport only compares the early sets', () => {
+    // a full single-show board is wildly "uneven" by two-show rules
+    expect(balanceReport(sizes(12, 12, 0, 0)).balanced).toBe(false);
+    expect(balanceReport(sizes(12, 12, 0, 0), 'single').balanced).toBe(true);
+    expect(balanceReport(sizes(14, 10, 0, 0), 'single').balanced).toBe(false);
+  });
+
+  it('bucketWarnings never flags the (empty) late buckets', () => {
+    const ok = bucketWarnings(sizes(12, 12, 0, 0), 'single');
+    expect(Object.values(ok).some(Boolean)).toBe(false);
+    const uneven = bucketWarnings(sizes(14, 10, 0, 0), 'single');
+    expect(uneven['early/set1']).toBe(true);
+    expect(uneven['early/set2']).toBe(true);
+    expect(uneven['late/set1']).toBe(false);
+    expect(uneven['late/set2']).toBe(false);
+  });
+});
+
 describe('bucketWarnings', () => {
   it('flags only the show whose sets are uneven', () => {
     const w = bucketWarnings(sizes(8, 5, 6, 7));

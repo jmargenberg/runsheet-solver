@@ -24,6 +24,18 @@ export const canPlaceInBucket = (
   return bucket.startsWith(show);
 };
 
+/** Collapse both shows into one: per set, early acts first, then late acts
+ *  appended after them, relative order preserved. Late buckets end up empty.
+ *  Idempotent — reapplying to an already-single arrangement changes nothing. */
+export const mergeShowsIntoOne = (a: Arrangement): Arrangement => ({
+  buckets: {
+    'early/set1': [...a.buckets['early/set1'], ...a.buckets['late/set1']],
+    'early/set2': [...a.buckets['early/set2'], ...a.buckets['late/set2']],
+    'late/set1': [],
+    'late/set2': [],
+  },
+});
+
 export const positionOf = (a: Arrangement, actId: ActId): ActPosition | null => {
   for (const bucket of BUCKET_KEYS) {
     const index = a.buckets[bucket].indexOf(actId);
