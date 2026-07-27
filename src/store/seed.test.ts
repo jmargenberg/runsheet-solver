@@ -10,12 +10,18 @@ describe('first-run example seeding (D-SEED)', () => {
     useStore.setState(useStore.getInitialState(), true);
   });
 
-  it('seeds the anonymised example for a brand-new user', () => {
+  it('seeds the early show of the anonymised example, in single-show mode', () => {
     useStore.getState().init();
     const { doc } = useStore.getState();
     expect(doc?.name).toBe(EXAMPLE_DOC_NAME);
-    expect(Object.keys(doc?.acts ?? {})).toHaveLength(24);
-    expect(Object.keys(doc?.performers ?? {})).toHaveLength(193); // variant pairs merged
+    expect(doc?.showMode).toBe('single');
+    // only the early show's half of the 24-class sample
+    expect(Object.keys(doc?.acts ?? {})).toHaveLength(12);
+    expect(Object.keys(doc?.performers ?? {})).toHaveLength(113); // variant pairs merged
+    expect(doc?.arrangement.buckets['early/set1']).toHaveLength(6);
+    expect(doc?.arrangement.buckets['early/set2']).toHaveLength(6);
+    expect(doc?.arrangement.buckets['late/set1']).toHaveLength(0);
+    expect(doc?.arrangement.buckets['late/set2']).toHaveLength(0);
   });
 
   it('does not re-seed once the flag is set, even with no documents', () => {

@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('runsheet.tourDone', '1'));
   await page.goto('/');
-  await expect(page.getByTestId('stats-summary')).toContainText('24 acts');
+  await expect(page.getByTestId('stats-summary')).toContainText('12 acts');
 });
 
 test('all anchored popovers close on outside click and on Escape', async ({ page }) => {

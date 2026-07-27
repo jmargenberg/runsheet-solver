@@ -10,8 +10,10 @@ test('a brand-new user is seeded with the anonymised example document', async ({
   await page.addInitScript(() => localStorage.setItem('runsheet.tourDone', '1'));
   await page.goto('/');
   await expect(page.getByTestId('doc-menu-button')).toContainText('Example Showcase (anonymised)');
-  await expect(page.getByTestId('stats-summary')).toContainText('24 acts');
-  await expect(page.getByTestId('stats-summary')).toContainText('193 performers');
+  // only the early show's half of the sample, seeded in single-show mode
+  await expect(page.getByTestId('stats-summary')).toContainText('12 acts');
+  await expect(page.getByTestId('stats-summary')).toContainText('113 performers');
+  await expect(page.getByTestId('show-mode')).toHaveValue('single');
   // the example is not re-seeded after the user deletes it
   await page.getByTestId('doc-menu-button').click();
   await page.getByTestId('delete-doc').click();

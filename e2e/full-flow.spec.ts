@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import { applyTwoShowLayout } from './twoShows';
 
 const FIXTURE = join(
   process.cwd(),
@@ -56,6 +57,7 @@ test('import → merge review → drag → Shuffle → star → export → re-im
   }
   await page.getByTestId('import-confirm').click();
   await expect(page.getByTestId('stats-summary')).toContainText('193 performers');
+  await applyTwoShowLayout(page); // imported docs start single-show now
 
   // 2. the reference arrangement carries its three real quick changes
   await expect(page.getByTestId('hist-g0')).toHaveText('3');

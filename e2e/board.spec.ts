@@ -1,23 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { join } from 'node:path';
-
-const FIXTURE = join(
-  process.cwd(),
-  'docs/reference/2026-august-cherry-poppers-running-order.anon.csv',
-);
-
-/** Import the reference CSV merging all near-duplicate pairs. */
-const importFixture = async (page: Page) => {
-  await page.getByTestId('import-csv').click();
-  await page.getByTestId('import-file').setInputFiles(FIXTURE);
-  const pairs = page.getByTestId('import-dialog').locator('[data-testid^="namepair-"]');
-  await expect(pairs).toHaveCount(4);
-  for (const pair of await pairs.all()) {
-    await pair.getByTestId('pair-merge').click();
-  }
-  await page.getByTestId('import-confirm').click();
-  await expect(page.getByTestId('stats-summary')).toContainText('24 acts');
-};
+import { importFixture, applyTwoShowLayout } from './twoShows';
 
 /** Drag an act card (by its handle) onto a target element. Cards are tall, so
  *  the target is often far outside the viewport: hold the pointer near the
@@ -65,6 +47,7 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto('/');
   await importFixture(page);
+  await applyTwoShowLayout(page); // imported docs start single-show now
 });
 
 test('the board renders both shows with balanced set counts', async ({ page }) => {
@@ -103,7 +86,7 @@ test('dragging an act to another set moves it and flags the balance break', asyn
           ).__store.getState().timeline.cursor,
       );
     })
-    .toBe(1);
+    .toBe(2); // entries: import → two-show layout → drag; one undo steps back to the layout
   await expect(page.getByTestId('bucket-count-early/set1')).toHaveText('6 acts');
   await expect(
     page.getByTestId('bucket-early/set1').getByTestId('act-card-Burlesque Boas'),

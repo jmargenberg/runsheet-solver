@@ -50,6 +50,7 @@ export function ActPanel({ actId }: { actId: ActId }) {
   if (!doc) return null;
   const act = doc.acts[actId];
   if (!act) return null;
+  const single = doc.showMode === 'single';
   const pos = positionOf(doc.arrangement, actId);
   const cast = rosterByAct.get(actId) ?? [];
   const actName = (id: ActId) => doc.acts[id]?.name ?? '?';
@@ -71,7 +72,9 @@ export function ActPanel({ actId }: { actId: ActId }) {
           </div>
           <div style={{ fontSize: 11, color: 'var(--plum-ghost)', marginTop: 3 }}>
             {pos
-              ? `${bucketShow(pos.bucket) === 'early' ? 'Early' : 'Late'} show · ${
+              ? `${
+                  single ? '' : `${bucketShow(pos.bucket) === 'early' ? 'Early' : 'Late'} show · `
+                }${
                   bucketSet(pos.bucket) === 'set1' ? 'Set 1' : 'Set 2'
                 } · position ${pos.index + 1}`
               : 'Not placed'}{' '}
@@ -272,7 +275,7 @@ export function ActPanel({ actId }: { actId: ActId }) {
                   </div>
                 </div>
               </button>
-              {p.enrolments.length > 1 && (
+              {!single && p.enrolments.length > 1 && (
                 <button
                   data-testid={`pref-${p.name}`}
                   title="How hard Shuffle keeps them in one show — click to change"

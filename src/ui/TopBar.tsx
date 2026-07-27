@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store/store';
+import type { DocShowMode } from '../domain/model';
 import { useClickOutside } from './useClickOutside';
 import { canRedo, canUndo } from '../domain/history';
 import { DocMenu } from './DocMenu';
@@ -68,6 +69,7 @@ export function TopBar() {
         </div>
       )}
       <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+        {doc && <ShowModeSwitch />}
         {doc && Object.keys(doc.acts).length > 0 && <ModePills />}
         {doc?.roster && (
           <OutlineButton testid="names-review" label="Names" onClick={() => setNamesOpen(true)} />
@@ -90,7 +92,7 @@ export function TopBar() {
         >
           ⚙
         </button>
-        {doc && Object.keys(doc.acts).length > 0 && <LockShowsButton />}
+        {doc && doc.showMode === 'both' && Object.keys(doc.acts).length > 0 && <LockShowsButton />}
         {doc && Object.keys(doc.acts).length > 0 && <ShuffleButton />}
       </div>
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
@@ -99,6 +101,172 @@ export function TopBar() {
     </header>
   );
 }
+
+/** The single-show / two-show mode switcher. Rendered from the document's
+ *  stored mode (never local state) so cancelling the confirm dialog reverts
+ *  the select without extra bookkeeping. */
+function ShowModeSwitch() {
+  const doc = useStore((s) => s.doc);
+  const setShowMode = useStore((s) => s.setShowMode);
+  const [confirming, setConfirming] = useState(false);
+  if (!doc) return null;
+  return (
+    <>
+      <label
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 7,
+          fontSize: 11,
+          fontWeight: 700,
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          color: 'var(--plum-muted)',
+        }}
+      >
+        Mode
+        <select
+          data-testid="show-mode"
+          value={doc.showMode}
+          onChange={(e) => {
+            const next = e.target.value as DocShowMode;
+            if (next === doc.showMode) return;
+            if (next === 'single') setConfirming(true);
+            else setShowMode('both');
+          }}
+          style={{
+            cursor: 'pointer',
+            fontFamily: 'var(--font-sans)',
+            fontSize: 12.5,
+            fontWeight: 700,
+            letterSpacing: 'normal',
+            textTransform: 'none',
+            color: 'var(--plum)',
+            padding: '7px 10px',
+            borderRadius: 999,
+            border: '1.5px solid var(--plum-a25)',
+            background: 'transparent',
+          }}
+        >
+          {/* the closed control sizes to the widest option, so shorten the
+              two-show label while single mode is active to save header space */}
+          <option value="both">
+            {doc.showMode === 'single' ? 'Two shows' : 'Two shows (early + late)'}
+          </option>
+          <option value="single">One show</option>
+        </select>
+      </label>
+      {confirming && (
+        <ConfirmSingleShowDialog
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setShowMode('single');
+            setConfirming(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Both -> single is the one mode change that rearranges acts, so it warns
+ *  first. The merge itself is a single history entry and fully undoable. */
+function ConfirmSingleShowDialog({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const doc = useStore((s) => s.doc);
+  const lateCount = doc
+    ? doc.arrangement.buckets['late/set1'].length + doc.arrangement.buckets['late/set2'].length
+    : 0;
+  return (
+    <div style={confirmOverlayStyle} onClick={onCancel}>
+      <div
+        style={confirmDialogStyle}
+        onClick={(e) => {
+          e.stopPropagation();
+        }}
+      >
+        <div
+          style={{
+            fontFamily: 'var(--font-serif)',
+            fontWeight: 700,
+            fontSize: 24,
+            color: 'var(--plum)',
+            marginBottom: 10,
+          }}
+        >
+          Switch to one show?
+        </div>
+        <div style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--plum-deep)' }}>
+          {lateCount > 0 ? (
+            <>
+              The <b>{lateCount}</b> act{lateCount === 1 ? '' : 's'} currently in the late show will
+              be merged into the single show: in each set they keep their order, placed after the
+              acts already there from the early show.
+            </>
+          ) : (
+            <>The late show is empty, so no acts need to move.</>
+          )}{' '}
+          Any locks pinning acts to a specific show are cleared. You can undo this, or switch back
+          to two shows at any time.
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22 }}>
+          <button data-testid="show-mode-cancel" onClick={onCancel} style={confirmCancelStyle}>
+            Cancel
+          </button>
+          <button data-testid="show-mode-confirm" onClick={onConfirm} style={confirmSolidStyle}>
+            Switch to one show
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const confirmOverlayStyle: React.CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  background: 'rgba(61,35,52,0.35)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 100,
+};
+
+const confirmDialogStyle: React.CSSProperties = {
+  background: 'var(--panel)',
+  borderRadius: 16,
+  boxShadow: '0 8px 40px rgba(61,35,52,0.3)',
+  padding: '26px 30px',
+  width: 460,
+  maxWidth: '92vw',
+};
+
+const confirmCancelStyle: React.CSSProperties = {
+  cursor: 'pointer',
+  fontSize: 12.5,
+  fontWeight: 700,
+  color: 'var(--plum)',
+  padding: '8px 16px',
+  borderRadius: 999,
+  border: '1.5px solid var(--plum-a25)',
+  background: 'transparent',
+};
+
+const confirmSolidStyle: React.CSSProperties = {
+  cursor: 'pointer',
+  fontSize: 12.5,
+  fontWeight: 700,
+  color: '#fbf2ea',
+  padding: '8px 16px',
+  borderRadius: 999,
+  border: '1.5px solid var(--plum)',
+  background: 'var(--plum)',
+};
 
 /** Document-level "Lock shows": acts stay in their announced show — order and
  *  sets within each show stay free. For when tickets are already on sale. */
@@ -246,11 +414,18 @@ function ShuffleButton() {
 function ModePills() {
   const viewMode = useStore((s) => s.viewMode);
   const setViewMode = useStore((s) => s.setViewMode);
-  const modes = [
-    { key: 'heat', label: 'Heatmap' },
-    { key: 'multi', label: 'Multi-show' },
-    { key: 'plain', label: 'Plain' },
-  ] as const;
+  const single = useStore((s) => s.doc?.showMode === 'single');
+  // the multi-show view has nothing to colour with only one show — fall back
+  useEffect(() => {
+    if (single && viewMode === 'multi') setViewMode('heat');
+  }, [single, viewMode, setViewMode]);
+  const modes = (
+    [
+      { key: 'heat', label: 'Heatmap' },
+      { key: 'multi', label: 'Multi-show' },
+      { key: 'plain', label: 'Plain' },
+    ] as const
+  ).filter((m) => m.key !== 'multi' || !single);
   return (
     <div
       style={{

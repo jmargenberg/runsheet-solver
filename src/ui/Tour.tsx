@@ -6,6 +6,8 @@ interface Step {
   readonly target: string | null; // data-testid to spotlight; null = centred
   readonly title: string;
   readonly body: string;
+  /** Alternative copy shown when the document is in single-show mode. */
+  readonly singleBody?: string;
 }
 
 const STEPS: Step[] = [
@@ -23,6 +25,9 @@ const STEPS: Step[] = [
     target: 'bucket-count-early/set1',
     title: 'Balance',
     body: 'Both shows sell the same ticket, so act counts must stay even. These badges turn gold when a set or show is uneven.',
+    // single-show documents have no show-vs-show balance to explain
+    singleBody:
+      'The two sets should stay roughly even. These badges turn gold when the sets drift apart.',
   },
   {
     target: 'rail',
@@ -154,7 +159,7 @@ export function Tour() {
             marginBottom: 14,
           }}
         >
-          {current.body}
+          {doc.showMode === 'single' && current.singleBody ? current.singleBody : current.body}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 11, color: 'var(--plum-ghost)' }}>

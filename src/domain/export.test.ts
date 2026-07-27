@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildRunSheetDocDefinition, exportCsvRows, flattenPdfText } from './export';
 import { parseRoster } from './csv';
 import { buildImport } from './performers';
-import { moveAct } from './arrangement';
+import { mergeShowsIntoOne, moveAct } from './arrangement';
 import { defaultSettings, defaultShowMeta, type RunDocument } from './model';
 import { asDocumentId } from './ids';
 import { loadReferenceImport } from './testing/fixture';
@@ -19,6 +19,7 @@ const mkDoc = (arrangement = result.arrangement): RunDocument => ({
   arrangement,
   mergeDecisions: [],
   showsLocked: false,
+  showMode: 'both',
   meta: {
     ...defaultShowMeta(),
     title: 'MAISON BURLESQUE CHERRY POPPERS SHOWCASE',
@@ -87,6 +88,28 @@ describe('PDF doc definition (§9.1)', () => {
     expect(text).toContain('CALL TIME FOR ALL STUDENTS: 2pm');
     expect(text).toContain('TECH RUN: 2.30-5pm (for both shows)');
     expect(text).toContain('TWO SHOWS - One set of call times for all students');
+  });
+
+  it('single-show mode prints one page with no show names', () => {
+    const doc: RunDocument = {
+      ...mkDoc(mergeShowsIntoOne(result.arrangement)),
+      showMode: 'single',
+    };
+    const def = buildRunSheetDocDefinition(doc);
+    const singleText = flattenPdfText(def).join('\n');
+    expect(singleText).not.toContain('EARLY SHOW');
+    expect(singleText).not.toContain('LATE SHOW');
+    expect(singleText).not.toContain('(for both shows)');
+    expect(singleText).toContain('MAISON BURLESQUE CHERRY POPPERS SHOWCASE');
+    expect(singleText).toContain('TECH RUN: 2.30-5pm');
+    expect(singleText).toContain(`Doors ${doc.meta.earlyDoors}. Show ${doc.meta.earlyShow}`);
+    // one page: exactly one SET 1 block, one interval, one curtain call
+    expect(singleText.match(/SET 1/g)).toHaveLength(1);
+    expect(singleText.match(/INTERVAL/g)).toHaveLength(1);
+    expect(singleText.match(/CURTAIN CALL/g)).toHaveLength(1);
+    // every act still prints
+    expect(singleText).toContain('Burlesque Boas');
+    expect(singleText).toContain('Floor Show');
   });
 
   it('lists sets, classes, casts, interval and curtain call', () => {
