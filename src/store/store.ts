@@ -48,7 +48,10 @@ export const newDocument = (name: string, now: number = Date.now()): RunDocument
   mergeDecisions: [],
   meta: defaultShowMeta(),
   showsLocked: false,
-  showMode: 'both',
+  // Maison mostly runs single-show events now — new documents (including the
+  // first-run seeded example) start in single mode; existing stored documents
+  // keep whatever mode they were saved with ('both' when the field is absent).
+  showMode: 'single',
   roster: null,
   rosterActIds: [],
 });

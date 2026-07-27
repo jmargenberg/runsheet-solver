@@ -148,7 +148,11 @@ function ShowModeSwitch() {
             background: 'transparent',
           }}
         >
-          <option value="both">Two shows (early + late)</option>
+          {/* the closed control sizes to the widest option, so shorten the
+              two-show label while single mode is active to save header space */}
+          <option value="both">
+            {doc.showMode === 'single' ? 'Two shows' : 'Two shows (early + late)'}
+          </option>
           <option value="single">One show</option>
         </select>
       </label>

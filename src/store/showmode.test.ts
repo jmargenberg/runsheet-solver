@@ -53,18 +53,21 @@ describe('showMode backwards compatibility', () => {
     expect(stars[0]?.document.showMode).toBe('both');
   });
 
-  it('new documents default to both-shows mode', () => {
-    expect(newDocument('X', 1).showMode).toBe('both');
+  it('new documents default to single-show mode', () => {
+    expect(newDocument('X', 1).showMode).toBe('single');
     useStore.getState().createDocument('Fresh');
-    expect(useStore.getState().doc?.showMode).toBe('both');
+    expect(useStore.getState().doc?.showMode).toBe('single');
   });
 });
 
 describe('setShowMode', () => {
   beforeEach(resetStore);
 
+  /** A two-show document with one act in each of the four buckets. */
   const importFourActs = (): RunDocument => {
-    useStore.getState().commitImport(fourClassRoster, [], 'four-acts');
+    useStore.getState().createDocument('four-acts');
+    useStore.getState().setShowMode('both'); // new docs default to single now
+    useStore.getState().commitImport(fourClassRoster, []);
     const doc = useStore.getState().doc;
     if (!doc) throw new Error('no doc');
     return doc;
