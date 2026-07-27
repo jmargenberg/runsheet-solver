@@ -15,7 +15,7 @@ test('a new user gets the guided tour; finishing it sets the flag', async ({ pag
 
   // not shown again after reload
   await page.reload();
-  await expect(page.getByTestId('stats-summary')).toContainText('24 acts');
+  await expect(page.getByTestId('stats-summary')).toContainText('12 acts');
   await expect(page.getByTestId('tour')).not.toBeVisible();
 });
 

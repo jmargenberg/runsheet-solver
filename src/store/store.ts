@@ -256,7 +256,14 @@ export const useStore = create<AppState>()((set, get) => {
       // user lands on a working board, not an empty screen (D-SEED).
       if (docIndex.length === 0 && !storage.getFlag('seeded')) {
         storage.setFlag('seeded');
-        const roster = parseRoster(tokeniseCsv(exampleCsv));
+        const parsed = parseRoster(tokeniseCsv(exampleCsv));
+        // seed only the early show's classes (the first canonical half): new
+        // documents are single-show, so the example should be one show too —
+        // the full 24-class CSV stays available via the import dialog
+        const roster: ParsedRoster = {
+          ...parsed,
+          classes: parsed.classes.slice(0, Math.ceil(parsed.classes.length / 2)),
+        };
         // the planted name-variant pairs map to single real students -> merge
         const decisions: MergeDecision[] = findUndecidedPairs(roster, []).map((p) => ({
           nameA: p.a,

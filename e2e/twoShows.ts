@@ -1,4 +1,23 @@
 import { expect, type Page } from '@playwright/test';
+import { join } from 'node:path';
+
+export const FIXTURE = join(
+  process.cwd(),
+  'docs/reference/2026-august-cherry-poppers-running-order.anon.csv',
+);
+
+/** Import the full 24-class reference CSV, merging all near-duplicate pairs. */
+export const importFixture = async (page: Page) => {
+  await page.getByTestId('import-csv').click();
+  await page.getByTestId('import-file').setInputFiles(FIXTURE);
+  const pairs = page.getByTestId('import-dialog').locator('[data-testid^="namepair-"]');
+  await expect(pairs).toHaveCount(4);
+  for (const pair of await pairs.all()) {
+    await pair.getByTestId('pair-merge').click();
+  }
+  await page.getByTestId('import-confirm').click();
+  await expect(page.getByTestId('stats-summary')).toContainText('24 acts');
+};
 
 /** New documents (including the seeded example) start in single-show mode.
  *  Specs that exercise two-show behaviour call this to switch the current doc
@@ -6,7 +25,7 @@ import { expect, type Page } from '@playwright/test';
  *  order — byte-identical to what the seed/import produced when 'both' was
  *  the default, so existing act-name/bucket assertions keep holding.
  *  One applyEdit call = exactly ONE history entry. */
-export const useTwoShowLayout = async (page: Page) => {
+export const applyTwoShowLayout = async (page: Page) => {
   await page.evaluate(() => {
     interface Draft {
       showMode: 'both' | 'single';
@@ -44,4 +63,17 @@ export const useTwoShowLayout = async (page: Page) => {
     });
   });
   await expect(page.getByText('LATE SHOW', { exact: true })).toBeVisible();
+};
+
+/** Standard setup for specs written against the 24-act two-show reference
+ *  board (3 known quick changes): skip seeding, import the fixture, restore
+ *  the canonical two-show layout. */
+export const gotoTwoShowReference = async (page: Page) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('runsheet.seeded', '1');
+    localStorage.setItem('runsheet.tourDone', '1');
+  });
+  await page.goto('/');
+  await importFixture(page);
+  await applyTwoShowLayout(page);
 };

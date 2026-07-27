@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { gotoTwoShowReference } from './twoShows';
 
 // Seeded example: 24 acts, 3 known hard conflicts — all fixable.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('runsheet.tourDone', '1'));
-  await page.goto('/');
-  await expect(page.getByTestId('stats-summary')).toContainText('24 acts');
+  // these specs are written against the 24-act two-show reference layout
+  await gotoTwoShowReference(page);
 });
 
 test('Shuffle clears the hard conflicts and keeps Tier-1 balance', async ({ page }) => {

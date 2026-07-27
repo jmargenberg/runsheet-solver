@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { gotoTwoShowReference } from './twoShows';
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('runsheet.tourDone', '1'));
-  await page.goto('/');
-  await expect(page.getByTestId('stats-summary')).toContainText('24 acts');
+  // these specs are written against the 24-act two-show reference layout
+  await gotoTwoShowReference(page);
 });
 
 test('show-day metadata is editable and persists', async ({ page }) => {

@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { gotoTwoShowReference } from './twoShows';
 
 // Seeded example = the reference arrangement with 3 known quick changes.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('runsheet.tourDone', '1'));
-  await page.goto('/');
-  await expect(page.getByTestId('stats-summary')).toContainText('24 acts');
+  // these specs are written against the 24-act two-show reference layout
+  await gotoTwoShowReference(page);
 });
 
 test('the cue sheet lists problems worst-first and the histogram counts them', async ({ page }) => {
